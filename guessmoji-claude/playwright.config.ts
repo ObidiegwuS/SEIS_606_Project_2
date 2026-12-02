@@ -16,7 +16,13 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: true,
-  reporter: [["list"]],
+  // CI machines are small: run two browsers at a time, and retry a failed test once.
+  // A test that only passes on retry is reported as "flaky", not hidden.
+  workers: process.env.CI ? 2 : undefined,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI
+    ? [["list"], ["github"], ["html", { open: "never" }]]
+    : [["list"]],
   use: {
     baseURL: `http://localhost:${APP_PORT}`,
     channel: "chrome",
