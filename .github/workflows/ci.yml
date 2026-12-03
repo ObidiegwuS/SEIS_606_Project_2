@@ -1,0 +1,69 @@
+name: CI
+
+# Runs the GuessMoji (Claude build) tests on every pull request and every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+defaults:
+  run:
+    working-directory: guessmoji-claude
+
+jobs:
+  unit:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # node:sqlite needs Node 22.13+
+          cache: npm
+          cache-dependency-path: guessmoji-claude/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  acceptance:
+    name: Acceptance tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: guessmoji-claude/package-lock.json
+      - run: npm ci
+      # The tests run in Google Chrome, which GitHub's Ubuntu runners already include.
+      - name: Check Google Chrome
+        run: google-chrome --version
+      # Builds the app, starts it with a fresh temporary database and a local test
+      # mail catcher (no real email is sent), then runs AT-01 to AT-20 coverage and
+      # the 17 authentication cases on desktop, phone and tablet viewports.
+      - name: Run acceptance tests
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            guessmoji-claude/playwright-report/
+            guessmoji-claude/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
