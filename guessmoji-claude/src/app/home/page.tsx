@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { ButtonLink } from "@/components/Button";
+import { CategoryRefresh } from "@/components/CategoryRefresh";
 import { getCurrentUser } from "@/lib/auth/session";
 import { CATEGORIES, CATEGORY_SLUGS } from "@/lib/game/categories";
 import { getProgress } from "@/server/progress";
@@ -42,6 +43,7 @@ export default async function HomePage() {
             return (
               <li key={slug}>
                 <article className={`${styles.card} ${styles[slug]}`} aria-labelledby={`${slug}-title`}>
+                  <CategoryRefresh category={slug} categoryName={category.name} />
                   <p className={styles.visual} role="img" aria-label={category.visualLabel}>
                     {category.visual}
                   </p>

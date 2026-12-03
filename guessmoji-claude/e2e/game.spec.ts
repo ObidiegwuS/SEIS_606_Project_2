@@ -253,3 +253,88 @@ test("playing a full level shows the final score, and replay starts a fresh roun
   await page.getByRole("link", { name: "Back to categories" }).click();
   await expect(page).toHaveURL(/\/home$/);
 });
+
+test("each category has its own refresh: cancel keeps progress, refresh resets only that category", async ({ page }, info) => {
+  await loggedIn(page, info);
+  const card = (name: string) => page.getByRole("article").filter({ has: page.getByRole("heading", { name, level: 2 }) });
+  const confirmText =
+    "Are you sure you want to refresh this category? All questions, points, and progress for this category will be reset.";
+
+  // Earn points in both categories, at two difficulties in Movies.
+  await page.goto("/play/movies/easy");
+  await answer(page, "lion king");
+  await expect(score(page)).toHaveText("10");
+  await page.goto("/play/movies/hard");
+  const hardMovies = level(movies, "hard");
+  await answer(page, hardMovies[0].answer);
+  await expect(score(page)).toHaveText("20");
+  await page.goto("/play/countries/easy");
+  await answer(page, "canada");
+  await expect(score(page)).toHaveText("30");
+  await page.getByRole("button", { name: "Next puzzle →" }).click();
+  await answer(page, "france");
+  await expect(score(page)).toHaveText("40");
+
+  await page.goto("/home");
+  await expect(card("Movies").getByText("2 of 30 solved")).toBeVisible();
+  await expect(card("Countries").getByText("2 of 30 solved")).toBeVisible();
+  await expect(card("Movies").getByRole("button", { name: "Refresh Movies" })).toBeVisible();
+  await expect(card("Countries").getByRole("button", { name: "Refresh Countries" })).toBeVisible();
+
+  // Cancel keeps everything (also via Escape).
+  await card("Movies").getByRole("button", { name: "Refresh Movies" }).click();
+  const dialog = page.getByRole("dialog", { name: "Refresh Movies?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(confirmText);
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("refresh-confirm.png"), fullPage: false });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await card("Movies").getByRole("button", { name: "Refresh Movies" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(score(page)).toHaveText("40");
+  await expect(card("Movies").getByText("2 of 30 solved")).toBeVisible();
+
+  // Refresh Movies: Movies resets at every level; Countries is unchanged.
+  let refreshCalls = 0;
+  page.on("request", (r) => r.url().endsWith("/api/game/refresh") && refreshCalls++);
+  await card("Movies").getByRole("button", { name: "Refresh Movies" }).click();
+  await dialog.getByRole("button", { name: "Refresh", exact: true }).dblclick();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Movies has been refreshed." })).toBeVisible();
+  expect(refreshCalls).toBe(1);
+  await expect(score(page)).toHaveText("20");
+  await expect(card("Movies").getByText("0 of 30 solved")).toBeVisible();
+  await expect(card("Countries").getByText("2 of 30 solved")).toBeVisible();
+
+  await card("Movies").getByRole("link", { name: "Play Movies" }).click();
+  const levels = page.getByRole("list", { name: "Movies difficulty levels" }).getByRole("article");
+  await expect(levels.getByText("0 of 10 solved")).toHaveCount(3);
+  for (const d of ["easy", "medium", "hard"]) {
+    await page.goto(`/play/movies/${d}`);
+    await expect(page.getByText("Puzzle 1 of 10")).toBeVisible();
+    await expect(page.getByText("0 of 10 solved · +0 pts this round")).toBeVisible();
+  }
+  // Points can be earned again on the refreshed category.
+  await page.goto("/play/movies/hard");
+  const clue = await page.getByTestId("emoji-clue").textContent();
+  await answer(page, hardMovies.find((p) => p.emojis === clue)!.answer);
+  await expect(page.getByRole("status")).toContainText("Correct! +10 points.");
+  await expect(score(page)).toHaveText("30");
+
+  // Countries still has its progress and original order.
+  await page.goto("/play/countries/easy");
+  await expect(page.getByText("2 of 10 solved")).toBeVisible();
+  await expect(page.getByTestId("emoji-clue")).toHaveText("🍕🍝🛵"); // resumes at first unsolved
+
+  // Refresh Countries: Movies (now 1 solved) is unchanged.
+  await page.goto("/home");
+  await card("Countries").getByRole("button", { name: "Refresh Countries" }).click();
+  await page.getByRole("dialog", { name: "Refresh Countries?" }).getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(card("Countries").getByText("0 of 30 solved")).toBeVisible();
+  await expect(card("Movies").getByText("1 of 30 solved")).toBeVisible();
+  await expect(score(page)).toHaveText("10");
+});

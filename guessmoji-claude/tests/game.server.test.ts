@@ -8,12 +8,13 @@ vi.mock("@/server/mailer", () => ({ sendVerificationEmail: vi.fn(), sendPassword
 const { closeDb, getDb } = await import("@/server/db");
 const { hashPassword } = await import("@/server/password");
 const { createSession } = await import("@/server/sessions");
-const { getClientPuzzles, getProgress, submitAnswer } = await import("@/server/progress");
+const { getClientPuzzles, getPlayerLevel, getProgress, resetCategory, submitAnswer } = await import("@/server/progress");
 const { findPuzzle, getCollection, getLevel, loadCollection } = await import("@/server/puzzles");
 const { normalizeAnswer } = await import("@/lib/game/answers");
 const { DIFFICULTY_SLUGS } = await import("@/lib/game/difficulties");
 const { CATEGORY_SLUGS } = await import("@/lib/game/categories");
 const { POST } = await import("@/app/api/game/answer/route");
+const { POST: REFRESH } = await import("@/app/api/game/refresh/route");
 
 async function makeUser(email: string) {
   const id = crypto.randomUUID();
@@ -203,5 +204,148 @@ describe("POST /api/game/answer", () => {
     expect(await again.json()).toMatchObject({ result: "already_solved", pointsAwarded: 0, score: 10 });
     expect(again.headers.get("cache-control")).toBe("no-store");
     expect((await post({ puzzleId: "movie-002", answer: " " }, a.token)).status).toBe(400);
+  });
+});
+
+/** Solves the first n puzzles of a level for a player. */
+function solve(userId: string, category: "movies" | "countries", difficulty: "easy" | "medium" | "hard", n: number) {
+  for (const p of getPlayerLevel(userId, category, difficulty).slice(0, n)) {
+    expect(submitAnswer(userId, { puzzleId: p.id, answer: p.answer })).toMatchObject({ status: "correct", pointsAwarded: 10 });
+  }
+}
+
+const order = (userId: string, category: "movies" | "countries") =>
+  DIFFICULTY_SLUGS.map((d) => getPlayerLevel(userId, category, d).map((p) => p.id));
+
+describe("resetCategory (category refresh)", () => {
+  it("resets every difficulty in the refreshed category and leaves the other category untouched", async () => {
+    const { id } = await makeUser("a@example.com");
+    solve(id, "movies", "easy", 3);
+    solve(id, "movies", "hard", 2);
+    solve(id, "countries", "easy", 4);
+    solve(id, "countries", "medium", 1);
+    const countriesBefore = getProgress(id).categories.countries;
+    const countriesOrder = order(id, "countries");
+    const countriesPuzzles = DIFFICULTY_SLUGS.map((d) => getClientPuzzles(id, "countries", d));
+    expect(getProgress(id).score).toBe(100);
+
+    expect(resetCategory(id, "movies")).toEqual({ score: 50 });
+
+    const after = getProgress(id);
+    expect(after.categories.movies).toMatchObject({
+      solved: 0,
+      points: 0,
+      levels: { easy: { solved: 0, points: 0 }, medium: { solved: 0, points: 0 }, hard: { solved: 0, points: 0 } },
+    });
+    expect(after.categories.countries).toEqual(countriesBefore);
+    expect(order(id, "countries")).toEqual(countriesOrder);
+    expect(DIFFICULTY_SLUGS.map((d) => getClientPuzzles(id, "countries", d))).toEqual(countriesPuzzles);
+    for (const d of DIFFICULTY_SLUGS) {
+      const puzzles = getClientPuzzles(id, "movies", d);
+      expect(puzzles).toHaveLength(10);
+      expect(puzzles.every((p) => !p.solved && !("answer" in p))).toBe(true);
+    }
+  });
+
+  it("works the other way round: refreshing Countries leaves Movies untouched", async () => {
+    const { id } = await makeUser("a@example.com");
+    solve(id, "movies", "medium", 2);
+    solve(id, "countries", "hard", 3);
+    const moviesBefore = getProgress(id).categories.movies;
+    const moviesOrder = order(id, "movies");
+
+    expect(resetCategory(id, "countries")).toEqual({ score: 20 });
+    expect(getProgress(id).categories.movies).toEqual(moviesBefore);
+    expect(getProgress(id).categories.countries.solved).toBe(0);
+    expect(order(id, "movies")).toEqual(moviesOrder);
+  });
+
+  it("reshuffles each level into a new order on every refresh, keeping the same 10 puzzles per level", async () => {
+    const { id } = await makeUser("a@example.com");
+    let previous = order(id, "movies");
+    for (let i = 0; i < 5; i++) {
+      resetCategory(id, "movies");
+      const next = order(id, "movies");
+      DIFFICULTY_SLUGS.forEach((d, j) => {
+        expect(next[j], `${d} order should change`).not.toEqual(previous[j]);
+        expect(next[j]).toHaveLength(10);
+        expect([...next[j]].sort()).toEqual(getLevel("movies", d).map((p) => p.id).sort());
+      });
+      previous = next;
+    }
+  });
+
+  it("keeps the shuffled order stable between visits until the next refresh", async () => {
+    const { id } = await makeUser("a@example.com");
+    resetCategory(id, "countries");
+    expect(order(id, "countries")).toEqual(order(id, "countries"));
+  });
+
+  it("treats the category as never played: points can be earned again after a refresh", async () => {
+    const { id } = await makeUser("a@example.com");
+    expect(submitAnswer(id, { puzzleId: "movie-001", answer: "Lion King" })).toMatchObject({ pointsAwarded: 10 });
+    expect(submitAnswer(id, { puzzleId: "movie-001", answer: "Lion King" })).toMatchObject({ pointsAwarded: 0 });
+    resetCategory(id, "movies");
+    expect(submitAnswer(id, { puzzleId: "movie-001", answer: "Lion King" })).toMatchObject({
+      status: "correct",
+      pointsAwarded: 10,
+      alreadySolved: false,
+      score: 10,
+    });
+    // ...and duplicate points are still blocked within the new round (AT-11).
+    expect(submitAnswer(id, { puzzleId: "movie-001", answer: "Lion King" })).toMatchObject({ pointsAwarded: 0 });
+  });
+
+  it("only touches the given player's data", async () => {
+    const a = await makeUser("a@example.com");
+    const b = await makeUser("b@example.com");
+    solve(a.id, "movies", "easy", 2);
+    solve(b.id, "movies", "easy", 3);
+    const bOrder = order(b.id, "movies");
+    resetCategory(a.id, "movies");
+    expect(getProgress(b.id).score).toBe(30);
+    expect(order(b.id, "movies")).toEqual(bOrder);
+  });
+});
+
+function refresh(body: unknown, token?: string, contentType = "application/json") {
+  return REFRESH(
+    new NextRequest("http://localhost:3000/api/game/refresh", {
+      method: "POST",
+      headers: { "Content-Type": contentType, ...(token ? { cookie: `guessmoji_session=${token}` } : {}) },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+describe("POST /api/game/refresh", () => {
+  it("requires a logged-in, verified user", async () => {
+    expect((await refresh({ category: "movies" })).status).toBe(401);
+    expect((await refresh({ category: "movies" }, "forged")).status).toBe(401);
+  });
+
+  it("rejects unknown categories and non-JSON requests without changing anything", async () => {
+    const a = await makeUser("a@example.com");
+    solve(a.id, "movies", "easy", 1);
+    for (const category of ["sports", "", undefined, 1, "__proto__"]) {
+      expect((await refresh({ category }, a.token)).status).toBe(400);
+    }
+    expect((await refresh({ category: "movies" }, a.token, "text/plain")).status).toBe(415);
+    expect(getProgress(a.id).score).toBe(10);
+  });
+
+  it("resets the session user's category only, ignoring any userId in the body", async () => {
+    const a = await makeUser("a@example.com");
+    const b = await makeUser("b@example.com");
+    solve(a.id, "movies", "easy", 1);
+    solve(a.id, "countries", "easy", 1);
+    solve(b.id, "movies", "easy", 2);
+
+    const res = await refresh({ category: "movies", userId: b.id }, a.token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ category: "movies", score: 10 });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(getProgress(a.id).categories.countries.solved).toBe(1);
+    expect(getProgress(b.id).score).toBe(20);
   });
 });

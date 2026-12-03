@@ -2,8 +2,9 @@ import "server-only";
 import { matchesAnswer, isBlankAnswer, MAX_ANSWER_LENGTH } from "@/lib/game/answers";
 import { CATEGORY_SLUGS, POINTS_PER_PUZZLE, type CategorySlug } from "@/lib/game/categories";
 import { DIFFICULTY_SLUGS, type DifficultySlug } from "@/lib/game/difficulties";
-import { getDb } from "./db";
-import { findPuzzle, getCollection, getLevel } from "./puzzles";
+import { getDb, transaction } from "./db";
+import { findPuzzle, getCollection, getLevel, type Puzzle } from "./puzzles";
+import { newSeed, seededShuffle } from "./shuffle";
 
 /**
  * Player progress. Every function takes the *logged-in* user's id from the
@@ -60,16 +61,65 @@ export function getSolvedIds(userId: string, category: CategorySlug): Set<string
 /** What the browser is allowed to know about a puzzle. The answer is only included once solved. */
 export type ClientPuzzle = { id: string; emojis: string; hint: string; solved: boolean; answer?: string };
 
+/** The player's shuffle seed for a category, or null if they have never refreshed it. */
+function getShuffleSeed(userId: string, category: CategorySlug): number | null {
+  const row = getDb()
+    .prepare("SELECT shuffle_seed FROM category_state WHERE user_id = ? AND category = ?")
+    .get(userId, category) as { shuffle_seed: number } | undefined;
+  return row?.shuffle_seed ?? null;
+}
+
+function orderLevel(category: CategorySlug, difficulty: DifficultySlug, seed: number | null): Puzzle[] {
+  const puzzles = getLevel(category, difficulty);
+  return seed === null ? puzzles : seededShuffle(puzzles, seed, `${category}/${difficulty}`);
+}
+
+/** The 10 puzzles for one category and difficulty, in this player's order. */
+export function getPlayerLevel(userId: string, category: CategorySlug, difficulty: DifficultySlug): Puzzle[] {
+  return orderLevel(category, difficulty, getShuffleSeed(userId, category));
+}
+
 /** The 10 puzzles for one category and difficulty, as this player sees them. */
 export function getClientPuzzles(userId: string, category: CategorySlug, difficulty: DifficultySlug): ClientPuzzle[] {
   const solved = getSolvedIds(userId, category);
-  return getLevel(category, difficulty).map((p) => ({
+  return getPlayerLevel(userId, category, difficulty).map((p) => ({
     id: p.id,
     emojis: p.emojis,
     hint: p.hint,
     solved: solved.has(p.id),
     ...(solved.has(p.id) ? { answer: p.answer } : {}),
   }));
+}
+
+const sameOrder = (a: Puzzle[], b: Puzzle[]) => a.every((p, i) => p.id === b[i].id);
+
+/** Picks a new seed whose order differs from the current one at every difficulty level. */
+function pickNewSeed(category: CategorySlug, current: number | null): number {
+  const before = DIFFICULTY_SLUGS.map((d) => orderLevel(category, d, current));
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const seed = newSeed();
+    if (DIFFICULTY_SLUGS.every((d, i) => !sameOrder(orderLevel(category, d, seed), before[i]))) return seed;
+  }
+  throw new Error("Could not pick a new puzzle order"); // 1-in-3.6-million odds, 20 times in a row
+}
+
+/**
+ * Refreshes one category for one player, as if they had never played it:
+ * deletes every solved puzzle (and the points it earned) in that category at
+ * all three difficulty levels, and reshuffles the category's puzzle order.
+ * Other categories are not touched. Wrong answers are never stored, so there
+ * is nothing else to clear.
+ */
+export function resetCategory(userId: string, category: CategorySlug, now = Date.now()): { score: number } {
+  transaction((db) => {
+    db.prepare("DELETE FROM puzzle_completions WHERE user_id = ? AND category = ?").run(userId, category);
+    const seed = pickNewSeed(category, getShuffleSeed(userId, category));
+    db.prepare(
+      `INSERT INTO category_state (user_id, category, shuffle_seed, refreshed_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id, category) DO UPDATE SET shuffle_seed = excluded.shuffle_seed, refreshed_at = excluded.refreshed_at`,
+    ).run(userId, category, seed, now);
+  });
+  return { score: getProgress(userId).score };
 }
 
 export type AnswerOutcome =

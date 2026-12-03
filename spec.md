@@ -3,7 +3,7 @@
 **Course:** SEIS 606 – Vibe Coding  
 **Project:** Project 2  
 **Team Members:** Ezana Asfaw and Uchenna Obidiegwu  
-**Version:** 0.5 – Proposed Update (pending team review; builds on v0.3 and v0.4, also pending)  
+**Version:** 0.6 – Proposed Update (pending team review; builds on v0.3, v0.4, and v0.5, also pending)  
 **Date:** December 3, 2026
 
 ## 1. Project Overview
@@ -102,6 +102,7 @@ These rules apply to registration, email verification, and login in both version
 - Users cannot earn points repeatedly for the same completed puzzle.
 - Scores and progress are saved between sessions.
 - Users can view their own progress.
+- Each category on the category selection screen has its own refresh button (a circular-arrow icon). After the user confirms with the message "Are you sure you want to refresh this category? All questions, points, and progress for this category will be reset.", the category is reset at all three difficulty levels as if the user had never played it: its points, solved puzzles, and completion status are cleared, and its puzzles are reshuffled into a new order (still exactly 10 per level). Choosing Cancel changes nothing. Refreshing one category never changes another category's puzzles, points, or progress.
 
 ## 4. Game Rules and Edge Cases
 
@@ -113,7 +114,7 @@ We will use consistent rules in both versions.
 4. Common alternative names and spellings will be accepted when listed as valid answers.
 5. Blank answers will not be submitted.
 6. Incorrect answers will display a message without awarding points.
-7. Players cannot receive duplicate points for a completed puzzle.
+7. Players cannot receive duplicate points for a completed puzzle. A category refresh erases that category's completed puzzles, so after a refresh each puzzle in it can earn points once more.
 8. Each puzzle will have a text hint to help players understand unclear emojis.
 9. Solving a puzzle for the first time earns 10 points.
 10. Using a hint does not reduce the points earned.
@@ -194,6 +195,10 @@ These checks cover the difficulty levels. They support AT-05 to AT-12 and are **
 | The final score appears after the last puzzle in a level | Emoji Guessing Game |
 | Replaying a level hides the clues again and awards no duplicate points | AT-11, Game Rule 12 |
 | Progress for each difficulty level is saved | AT-12 |
+| Refreshing a category resets its points and progress at all three levels | Scoring and Progress |
+| Refreshing one category leaves the other category unchanged | Scoring and Progress, AT-13 |
+| Cancelling a refresh keeps all progress | Scoring and Progress |
+| After a refresh, every level still has exactly 10 puzzles, in a new order | Scoring and Progress |
 
 ## 6. Data Requirements
 
@@ -206,7 +211,8 @@ Our application will need to store:
 - Password reset links.
 - Emoji puzzles, their difficulty levels, and accepted answers.
 - Scores.
-- Completed puzzles and player progress, recorded so that each puzzle can award points to a player only once.
+- Completed puzzles and player progress, recorded so that each puzzle can award points to a player only once (until the player refreshes that category).
+- Each player's puzzle order for a category after a refresh.
 
 We will store user progress persistently rather than only in the browser.
 
@@ -273,5 +279,6 @@ We also clarified that each of us will review our own AI-generated application a
 | 0.3 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules for password requirements, email verification, resending verification emails, and blocking unverified accounts from logging in. Added login lockout after 3 failed attempts and a forgot-password option. Updated AT-01 and AT-03, added AT-14 to AT-20, and added verification, session, lockout, and password reset data to the data requirements. |
 | 0.4 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules 19–21 for protected screens, server-side session checks, and logout. Described the category selection screen and separate puzzle collections. Extended answer matching to ignore punctuation and accents, and added game rules 9–11 (10 points per puzzle, free hints, answers hidden until solved). Added the proposed draft puzzle dataset and a supporting authentication test checklist that is not scored separately. No acceptance tests or evaluation weights changed. |
 | 0.5 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each per category, chosen after the category. Added the end-of-level final score with replay, game rule 12 (replays award no duplicate points), and a `difficulty` field in the puzzle dataset, which grows to 30 puzzles per category (the original 10 become Easy). Reworded AT-05 and AT-06 to include choosing a difficulty and added a supporting difficulty level checklist that is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
+| 0.6 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added a refresh button for each category, with a confirmation message, that resets that category's points, solved puzzles, and completion status at all three difficulty levels and reshuffles its puzzles, without affecting the other category. Amended game rule 7 so a refreshed category's puzzles can earn points again. Added the refresh checks to the supporting difficulty level checklist and the stored puzzle order to the data requirements. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 
 We will review these proposed revisions together before finalizing the specification.
