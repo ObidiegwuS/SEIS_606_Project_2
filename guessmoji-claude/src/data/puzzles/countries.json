@@ -1,0 +1,16 @@
+{
+  "category": "countries",
+  "status": "DRAFT – pending agreement with Ezana (contract §4: shared starting puzzles and accepted answers)",
+  "puzzles": [
+    { "id": "country-001", "emojis": "🍁🏒🫎", "answer": "Canada", "accepted": [], "hint": "North American country famous for maple syrup and ice hockey." },
+    { "id": "country-002", "emojis": "🗼🥐🍷", "answer": "France", "accepted": [], "hint": "European country home to the Eiffel Tower." },
+    { "id": "country-003", "emojis": "🍕🍝🛵", "answer": "Italy", "accepted": [], "hint": "Boot-shaped European country known for pizza and pasta." },
+    { "id": "country-004", "emojis": "🦘🐨🏄", "answer": "Australia", "accepted": [], "hint": "Country and continent home to kangaroos and koalas." },
+    { "id": "country-005", "emojis": "🗻🍣🌸", "answer": "Japan", "accepted": [], "hint": "Island nation famous for Mount Fuji, sushi, and cherry blossoms." },
+    { "id": "country-006", "emojis": "🌮🌵🪅", "answer": "Mexico", "accepted": [], "hint": "Country south of the United States, known for tacos and piñatas." },
+    { "id": "country-007", "emojis": "🐼🥟🧧", "answer": "China", "accepted": [], "hint": "The most populous country in East Asia, home of the giant panda." },
+    { "id": "country-008", "emojis": "☘️🌈🍀", "answer": "Ireland", "accepted": ["Republic of Ireland", "Eire"], "hint": "The Emerald Isle, known for shamrocks and St. Patrick's Day." },
+    { "id": "country-009", "emojis": "🌷🚲🧀", "answer": "Netherlands", "accepted": ["The Netherlands", "Holland"], "hint": "Low-lying European country famous for tulips, bicycles, and windmills." },
+    { "id": "country-010", "emojis": "🐫🏜️🔺", "answer": "Egypt", "accepted": [], "hint": "North African country home to the Great Pyramids and the Nile." }
+  ]
+}

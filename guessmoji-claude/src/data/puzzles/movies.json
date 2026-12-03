@@ -1,0 +1,16 @@
+{
+  "category": "movies",
+  "status": "DRAFT – pending agreement with Ezana (contract §4: shared starting puzzles and accepted answers)",
+  "puzzles": [
+    { "id": "movie-001", "emojis": "🦁👑", "answer": "The Lion King", "accepted": ["Lion King"], "hint": "Animated film about a young lion prince who must reclaim his kingdom (1994)." },
+    { "id": "movie-002", "emojis": "🚢🧊💔", "answer": "Titanic", "accepted": [], "hint": "A romance aboard a famous ocean liner that hits an iceberg (1997)." },
+    { "id": "movie-003", "emojis": "🦈🏖️😱", "answer": "Jaws", "accepted": [], "hint": "A giant shark terrorizes a summer beach town (1975)." },
+    { "id": "movie-004", "emojis": "🧙‍♂️💍🌋", "answer": "The Lord of the Rings", "accepted": ["Lord of the Rings", "The Fellowship of the Ring", "Fellowship of the Ring", "LOTR"], "hint": "A hobbit sets out to destroy a powerful ring in a volcano (2001)." },
+    { "id": "movie-005", "emojis": "🦖🏝️🧬", "answer": "Jurassic Park", "accepted": [], "hint": "Dinosaurs are brought back to life for an island theme park (1993)." },
+    { "id": "movie-006", "emojis": "🐠🔍🌊", "answer": "Finding Nemo", "accepted": [], "hint": "A clownfish father searches the ocean for his missing son (2003)." },
+    { "id": "movie-007", "emojis": "❄️👸⛄", "answer": "Frozen", "accepted": [], "hint": "Two royal sisters, one with icy powers, and a talking snowman (2013)." },
+    { "id": "movie-008", "emojis": "🕷️🧑🏙️", "answer": "Spider-Man", "accepted": ["Spiderman"], "hint": "A teenager gains powers after being bitten by a radioactive spider (2002)." },
+    { "id": "movie-009", "emojis": "🏠🎈👴", "answer": "Up", "accepted": [], "hint": "An elderly man ties thousands of balloons to his house and flies away (2009)." },
+    { "id": "movie-010", "emojis": "🧸🤠🚀", "answer": "Toy Story", "accepted": [], "hint": "A cowboy doll and a space ranger toy come to life when people leave the room (1995)." }
+  ]
+}
