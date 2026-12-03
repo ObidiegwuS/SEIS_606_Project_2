@@ -17,7 +17,8 @@ export function AppHeader({ email, score, showBack }: Props) {
     <header className={styles.bar}>
       <div className={styles.left}>
         <span className={styles.logo}>
-          <Logo />
+          {/* Navigation only: returns to the Home Screen and keeps the session. */}
+          <Logo href="/home" label="Return Home" />
         </span>
         {showBack && (
           <Link href="/home" className={styles.back}>

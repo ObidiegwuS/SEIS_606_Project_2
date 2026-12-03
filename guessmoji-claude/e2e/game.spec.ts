@@ -139,3 +139,26 @@ test("AT-13 and auth: game screens and answers need a valid session; progress is
   const res = await page.goto("/play/sports");
   expect(res?.status()).toBe(404);
 });
+
+test("GuessMoji logo returns to the Home Screen and keeps the user logged in", async ({ page }, info) => {
+  const email = await loggedIn(page, info);
+  const before = (await page.context().cookies()).find((c) => c.name === "guessmoji_session")?.value;
+  expect(before).toBeTruthy();
+
+  for (const start of ["/home", "/play/movies", "/play/countries"]) {
+    await page.goto(start);
+    const logo = page.getByRole("link", { name: "Return Home" });
+    await expect(logo).toHaveAttribute("title", "Return Home");
+    await logo.click();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole("heading", { name: "Choose a category" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log Out" })).toBeVisible();
+  }
+
+  // Session is untouched: same cookie, and the API still knows who we are.
+  const after = (await page.context().cookies()).find((c) => c.name === "guessmoji_session")?.value;
+  expect(after).toBe(before);
+  const me = await page.request.get("/api/me");
+  expect(me.status()).toBe(200);
+  expect((await me.json()).email).toBe(email);
+});
