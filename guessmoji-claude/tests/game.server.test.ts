@@ -9,7 +9,10 @@ const { closeDb, getDb } = await import("@/server/db");
 const { hashPassword } = await import("@/server/password");
 const { createSession } = await import("@/server/sessions");
 const { getClientPuzzles, getProgress, submitAnswer } = await import("@/server/progress");
-const { getCollection } = await import("@/server/puzzles");
+const { findPuzzle, getCollection, getLevel, loadCollection } = await import("@/server/puzzles");
+const { normalizeAnswer } = await import("@/lib/game/answers");
+const { DIFFICULTY_SLUGS } = await import("@/lib/game/difficulties");
+const { CATEGORY_SLUGS } = await import("@/lib/game/categories");
 const { POST } = await import("@/app/api/game/answer/route");
 
 async function makeUser(email: string) {
@@ -47,10 +50,75 @@ describe("separate collections (AT-05, AT-06)", () => {
 
   it("never sends unsolved answers to the browser", async () => {
     const { id } = await makeUser("a@example.com");
-    const puzzles = getClientPuzzles(id, "movies");
+    const puzzles = getClientPuzzles(id, "movies", "easy");
     expect(puzzles.every((p) => !("answer" in p))).toBe(true);
     expect(JSON.stringify(puzzles)).not.toContain("Lion King");
     expect(JSON.stringify(puzzles)).not.toContain('"accepted"');
+  });
+});
+
+describe("difficulty levels", () => {
+  it("every category has exactly 10 puzzles at Easy, Medium, and Hard", () => {
+    for (const category of CATEGORY_SLUGS) {
+      expect(getCollection(category)).toHaveLength(30);
+      for (const level of DIFFICULTY_SLUGS) {
+        const puzzles = getLevel(category, level);
+        expect(puzzles, `${category}/${level}`).toHaveLength(10);
+        expect(puzzles.every((p) => p.category === category && p.difficulty === level)).toBe(true);
+      }
+    }
+  });
+
+  it("never repeats a question across levels or categories", () => {
+    const all = CATEGORY_SLUGS.flatMap((c) => getCollection(c));
+    expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
+    expect(new Set(all.map((p) => normalizeAnswer(p.answer))).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.emojis)).size).toBe(all.length);
+    expect(all.every((p) => p.hint.trim().length > 0)).toBe(true);
+  });
+
+  it("keeps the original 10 puzzles per category as the Easy level, so saved progress carries over", () => {
+    expect(getLevel("movies", "easy").map((p) => p.id)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `movie-${String(i + 1).padStart(3, "0")}`),
+    );
+    expect(getLevel("countries", "easy")[0]).toMatchObject({ id: "country-001", answer: "Canada" });
+    expect(findPuzzle("movie-001")?.difficulty).toBe("easy");
+  });
+
+  it("loads only the selected level's puzzles", async () => {
+    const { id } = await makeUser("a@example.com");
+    const hard = getClientPuzzles(id, "countries", "hard");
+    expect(hard.map((p) => p.id)).toEqual(getLevel("countries", "hard").map((p) => p.id));
+    expect(hard.some((p) => p.id === "country-001")).toBe(false);
+  });
+
+  it("scores Medium and Hard puzzles like any other and tracks them per level", async () => {
+    const { id } = await makeUser("a@example.com");
+    const hard = getLevel("movies", "hard")[0];
+    expect(submitAnswer(id, { puzzleId: hard.id, answer: hard.answer.toUpperCase() })).toMatchObject({
+      status: "correct",
+      pointsAwarded: 10,
+    });
+    expect(submitAnswer(id, { puzzleId: hard.id, answer: hard.answer })).toMatchObject({ pointsAwarded: 0 });
+    expect(getProgress(id).categories.movies.levels).toMatchObject({
+      easy: { solved: 0 },
+      medium: { solved: 0 },
+      hard: { solved: 1, points: 10 },
+    });
+  });
+
+  it("rejects a puzzle file with the wrong number of puzzles, an unknown difficulty, or a repeated answer", () => {
+    const easy = getLevel("movies", "easy").map(({ category: _c, ...p }) => p);
+    const rest = getCollection("movies").filter((p) => p.difficulty !== "easy").map(({ category: _c, ...p }) => p);
+    expect(() => loadCollection({ category: "movies", puzzles: [...easy.slice(1), ...rest] }, "movies")).toThrow(
+      "movies/easy has 9 puzzles",
+    );
+    expect(() =>
+      loadCollection({ category: "movies", puzzles: [{ ...easy[0], difficulty: "expert" }, ...easy.slice(1), ...rest] }, "movies"),
+    ).toThrow('unknown difficulty "expert"');
+    expect(() =>
+      loadCollection({ category: "movies", puzzles: [...easy, ...rest.slice(1), { ...rest[0], answer: "titanic" }] }, "movies"),
+    ).toThrow("share the answer");
   });
 });
 
@@ -63,7 +131,7 @@ describe("submitAnswer", () => {
       alreadySolved: false,
       score: 10,
     });
-    expect(getClientPuzzles(id, "movies")[0]).toMatchObject({ solved: true, answer: lionKing().answer });
+    expect(getClientPuzzles(id, "movies", "easy")[0]).toMatchObject({ solved: true, answer: lionKing().answer });
   });
 
   it("gives no points for an incorrect answer (AT-08)", async () => {
@@ -97,10 +165,13 @@ describe("submitAnswer", () => {
     submitAnswer(a.id, { puzzleId: "country-001", answer: "Canada" });
     expect(getProgress(a.id)).toMatchObject({
       score: 20,
-      categories: { movies: { solved: 1, total: 10 }, countries: { solved: 1, total: 10 } },
+      categories: {
+        movies: { solved: 1, total: 30, levels: { easy: { solved: 1, total: 10, points: 10 }, medium: { solved: 0, total: 10 } } },
+        countries: { solved: 1, total: 30, levels: { easy: { solved: 1, total: 10 }, hard: { solved: 0, total: 10 } } },
+      },
     });
     expect(getProgress(b.id).score).toBe(0);
-    expect(getClientPuzzles(b.id, "movies")[0].solved).toBe(false);
+    expect(getClientPuzzles(b.id, "movies", "easy")[0].solved).toBe(false);
   });
 
   it("rejects unknown puzzles and over-long answers", async () => {

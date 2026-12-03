@@ -1,8 +1,9 @@
 import "server-only";
 import { matchesAnswer, isBlankAnswer, MAX_ANSWER_LENGTH } from "@/lib/game/answers";
 import { CATEGORY_SLUGS, POINTS_PER_PUZZLE, type CategorySlug } from "@/lib/game/categories";
+import { DIFFICULTY_SLUGS, type DifficultySlug } from "@/lib/game/difficulties";
 import { getDb } from "./db";
-import { findPuzzle, getCollection } from "./puzzles";
+import { findPuzzle, getCollection, getLevel } from "./puzzles";
 
 /**
  * Player progress. Every function takes the *logged-in* user's id from the
@@ -10,24 +11,42 @@ import { findPuzzle, getCollection } from "./puzzles";
  * change their own progress (AT-13).
  */
 
-export type CategoryProgress = { solved: number; total: number; points: number };
+export type LevelProgress = { solved: number; total: number; points: number };
+
+export type CategoryProgress = LevelProgress & { levels: Record<DifficultySlug, LevelProgress> };
 
 export type Progress = {
   score: number;
   categories: Record<CategorySlug, CategoryProgress>;
 };
 
+const emptyLevel = (total: number): LevelProgress => ({ solved: 0, total, points: 0 });
+
 export function getProgress(userId: string): Progress {
   const rows = getDb()
-    .prepare("SELECT category, COUNT(*) AS solved, SUM(points) AS points FROM puzzle_completions WHERE user_id = ? GROUP BY category")
-    .all(userId) as { category: string; solved: number; points: number }[];
+    .prepare("SELECT puzzle_id, category, points FROM puzzle_completions WHERE user_id = ?")
+    .all(userId) as { puzzle_id: string; category: string; points: number }[];
 
   const categories = {} as Record<CategorySlug, CategoryProgress>;
   for (const slug of CATEGORY_SLUGS) {
-    const row = rows.find((r) => r.category === slug);
-    categories[slug] = { solved: row?.solved ?? 0, total: getCollection(slug).length, points: row?.points ?? 0 };
+    const levels = {} as Record<DifficultySlug, LevelProgress>;
+    for (const level of DIFFICULTY_SLUGS) levels[level] = emptyLevel(getLevel(slug, level).length);
+    categories[slug] = { ...emptyLevel(getCollection(slug).length), levels };
   }
-  const score = Object.values(categories).reduce((sum, c) => sum + c.points, 0);
+
+  let score = 0;
+  for (const row of rows) {
+    score += row.points;
+    const category = categories[row.category as CategorySlug];
+    if (!category) continue;
+    category.solved += 1;
+    category.points += row.points;
+    const level = findPuzzle(row.puzzle_id)?.difficulty;
+    if (level) {
+      category.levels[level].solved += 1;
+      category.levels[level].points += row.points;
+    }
+  }
   return { score, categories };
 }
 
@@ -41,9 +60,10 @@ export function getSolvedIds(userId: string, category: CategorySlug): Set<string
 /** What the browser is allowed to know about a puzzle. The answer is only included once solved. */
 export type ClientPuzzle = { id: string; emojis: string; hint: string; solved: boolean; answer?: string };
 
-export function getClientPuzzles(userId: string, category: CategorySlug): ClientPuzzle[] {
+/** The 10 puzzles for one category and difficulty, as this player sees them. */
+export function getClientPuzzles(userId: string, category: CategorySlug, difficulty: DifficultySlug): ClientPuzzle[] {
   const solved = getSolvedIds(userId, category);
-  return getCollection(category).map((p) => ({
+  return getLevel(category, difficulty).map((p) => ({
     id: p.id,
     emojis: p.emojis,
     hint: p.hint,

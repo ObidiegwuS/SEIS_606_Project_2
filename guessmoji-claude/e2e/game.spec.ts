@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import countries from "../src/data/puzzles/countries.json" with { type: "json" };
+import movies from "../src/data/puzzles/movies.json" with { type: "json" };
 import { expectNoHorizontalScroll, formAlert, GOOD_PASSWORD, login, registerAndVerify, uniqueEmail } from "./helpers";
 
 /** Category selection and gameplay against the real app (AT-05 to AT-13). */
@@ -12,6 +14,9 @@ async function loggedIn(page: Page, info: Parameters<typeof uniqueEmail>[0]) {
 }
 
 const score = (page: Page) => page.getByTestId("total-score");
+
+type Raw = { puzzles: { id: string; difficulty: string; emojis: string; answer: string }[] };
+const level = (data: Raw, difficulty: string) => data.puzzles.filter((p) => p.difficulty === difficulty);
 
 async function answer(page: Page, text: string) {
   await page.getByLabel("Your answer", { exact: true }).fill(text);
@@ -42,16 +47,22 @@ test("AT-05/AT-06: each category opens its own game and puzzle collection, with 
 
   await page.getByRole("link", { name: "Play Movies" }).click();
   await expect(page).toHaveURL(/\/play\/movies$/);
+  await page.getByRole("link", { name: "Play Easy" }).click();
+  await expect(page).toHaveURL(/\/play\/movies\/easy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Movies" })).toBeVisible();
+  await expect(page.getByTestId("level-tag")).toHaveText("🟢 Easy level");
   await expect(page.getByTestId("emoji-clue")).toHaveText("🦁👑");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: info.outputPath("movies.png"), fullPage: true });
 
+  await page.getByRole("link", { name: "Difficulty" }).click();
+  await expect(page).toHaveURL(/\/play\/movies$/);
   await page.getByRole("link", { name: "Categories" }).click();
   await expect(page).toHaveURL(/\/home$/);
 
   await page.getByRole("link", { name: "Play Countries" }).click();
-  await expect(page).toHaveURL(/\/play\/countries$/);
+  await page.getByRole("link", { name: "Play Easy" }).click();
+  await expect(page).toHaveURL(/\/play\/countries\/easy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Countries" })).toBeVisible();
   await expect(page.getByTestId("emoji-clue")).toHaveText("🍁🏒🫎");
   await expect(page.getByRole("button", { name: "Log Out" })).toBeVisible();
@@ -59,7 +70,7 @@ test("AT-05/AT-06: each category opens its own game and puzzle collection, with 
 
 test("AT-07 to AT-11: answering, hints, scoring, and no duplicate points", async ({ page }, info) => {
   await loggedIn(page, info);
-  await page.goto("/play/movies");
+  await page.goto("/play/movies/easy");
   await expect(score(page)).toHaveText("0");
 
   // Hint
@@ -79,7 +90,7 @@ test("AT-07 to AT-11: answering, hints, scoring, and no duplicate points", async
   await answer(page, "  tHe   LION king ");
   await expect(page.getByRole("status")).toHaveText("Correct! +10 points. The answer is The Lion King.");
   await expect(score(page)).toHaveText("10");
-  await expect(page.getByText("1 of 10 solved")).toBeVisible();
+  await expect(page.getByText("1 of 10 solved · +10 pts this round")).toBeVisible();
 
   // AT-11: replaying the answer straight to the API earns nothing extra
   const replay = await page.request.post("/api/game/answer", { data: { puzzleId: "movie-001", answer: "The Lion King" } });
@@ -96,7 +107,7 @@ test("AT-07 to AT-11: answering, hints, scoring, and no duplicate points", async
 
 test("AT-12: progress and score persist after logging out and back in", async ({ page }, info) => {
   const email = await loggedIn(page, info);
-  await page.goto("/play/countries");
+  await page.goto("/play/countries/easy");
   await answer(page, "canada");
   await expect(score(page)).toHaveText("10");
 
@@ -107,14 +118,17 @@ test("AT-12: progress and score persist after logging out and back in", async ({
 
   await expect(score(page)).toHaveText("10");
   const countries = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Countries" }) });
-  await expect(countries.getByText("1 of 10 solved")).toBeVisible();
+  await expect(countries.getByText("1 of 30 solved")).toBeVisible();
   await page.getByRole("link", { name: "Play Countries" }).click();
+  const easy = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Easy" }) });
+  await expect(easy.getByText("1 of 10 solved")).toBeVisible();
+  await easy.getByRole("link", { name: "Play Easy" }).click();
   await expect(page.getByTestId("emoji-clue")).toHaveText("🗼🥐🍷"); // resumes at first unsolved
 });
 
 test("AT-13 and auth: game screens and answers need a valid session; progress is private", async ({ page, browser }, info) => {
   // Not logged in
-  for (const path of ["/home", "/play/movies", "/play/countries"]) {
+  for (const path of ["/home", "/play/movies", "/play/countries", "/play/movies/easy", "/play/countries/hard"]) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}$`));
   }
@@ -122,7 +136,7 @@ test("AT-13 and auth: game screens and answers need a valid session; progress is
 
   // Player A scores; player B sees none of it
   await loggedIn(page, info);
-  await page.goto("/play/movies");
+  await page.goto("/play/movies/easy");
   await answer(page, "lion king");
   await expect(score(page)).toHaveText("10");
 
@@ -130,14 +144,15 @@ test("AT-13 and auth: game screens and answers need a valid session; progress is
   const pageB = await other.newPage();
   await loggedIn(pageB, info);
   await expect(score(pageB)).toHaveText("0");
-  await pageB.goto("/play/movies");
+  await pageB.goto("/play/movies/easy");
   await expect(pageB.getByTestId("emoji-clue")).toHaveText("🦁👑");
-  await expect(pageB.getByText("0 of 10 solved")).toBeVisible();
+  await expect(pageB.getByText("0 of 10 solved · +0 pts this round")).toBeVisible();
   await other.close();
 
   // Unknown category
   const res = await page.goto("/play/sports");
   expect(res?.status()).toBe(404);
+  expect((await page.goto("/play/movies/expert"))?.status()).toBe(404);
 });
 
 test("GuessMoji logo returns to the Home Screen and keeps the user logged in", async ({ page }, info) => {
@@ -145,7 +160,7 @@ test("GuessMoji logo returns to the Home Screen and keeps the user logged in", a
   const before = (await page.context().cookies()).find((c) => c.name === "guessmoji_session")?.value;
   expect(before).toBeTruthy();
 
-  for (const start of ["/home", "/play/movies", "/play/countries"]) {
+  for (const start of ["/home", "/play/movies", "/play/countries/medium"]) {
     await page.goto(start);
     const logo = page.getByRole("link", { name: "Return Home" });
     await expect(logo).toHaveAttribute("title", "Return Home");
@@ -161,4 +176,80 @@ test("GuessMoji logo returns to the Home Screen and keeps the user logged in", a
   const me = await page.request.get("/api/me");
   expect(me.status()).toBe(200);
   expect((await me.json()).email).toBe(email);
+});
+
+test("each category offers Easy, Medium, and Hard, and each loads its own 10 puzzles", async ({ page }, info) => {
+  await loggedIn(page, info);
+  for (const [slug, name, data] of [["movies", "Movies", movies], ["countries", "Countries", countries]] as const) {
+    await page.getByRole("link", { name: `Play ${name}` }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    const levels = page.getByRole("list", { name: `${name} difficulty levels` }).getByRole("article");
+    await expect(levels).toHaveCount(3);
+    await expect(levels.getByRole("heading", { level: 2 })).toHaveText(["🟢 Easy", "🟡 Medium", "🔴 Hard"]);
+    await expect(levels.getByText("0 of 10 solved")).toHaveCount(3);
+    await expectNoHorizontalScroll(page);
+    await page.screenshot({ path: info.outputPath(`${slug}-levels.png`), fullPage: true });
+
+    for (const [difficulty, label] of [["medium", "🟡 Medium level"], ["hard", "🔴 Hard level"]] as const) {
+      await page.getByRole("link", { name: `Play ${label.split(" ")[1]}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/play/${slug}/${difficulty}$`));
+      await expect(page.getByTestId("level-tag")).toHaveText(label);
+      await expect(page.getByText("Puzzle 1 of 10")).toBeVisible();
+      await expect(page.getByTestId("emoji-clue")).toHaveText(level(data, difficulty)[0].emojis);
+      await page.getByRole("link", { name: "Difficulty" }).click();
+    }
+    await page.getByRole("link", { name: "Categories" }).click();
+  }
+});
+
+test("playing a full level shows the final score, and replay starts a fresh round with no repeat points", async ({ page }, info) => {
+  await loggedIn(page, info);
+  const puzzles = level(countries, "medium");
+  await page.goto("/play/countries/medium");
+
+  // Solve 9, skip the last one.
+  for (const p of puzzles.slice(0, 9)) {
+    await expect(page.getByTestId("emoji-clue")).toHaveText(p.emojis);
+    await answer(page, p.answer.toLowerCase());
+    await expect(page.getByRole("status")).toContainText("Correct! +10 points.");
+    await page.getByRole("button", { name: "Next puzzle →" }).click();
+  }
+  await expect(score(page)).toHaveText("90");
+  await expect(page.getByText("Puzzle 10 of 10")).toBeVisible();
+  await page.getByRole("button", { name: "See results →" }).click();
+
+  await expect(page.getByRole("heading", { name: "Level finished" })).toBeVisible();
+  await expect(page.getByText("Countries · Medium")).toBeVisible();
+  await expect(page.getByTestId("final-score")).toHaveText("9 / 10correct");
+  await expect(page.getByText("+90 points earned this round")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("results.png"), fullPage: true });
+
+  // Replay: clues hidden again; a correct answer earns no new points.
+  await page.getByRole("button", { name: "Replay level" }).click();
+  await expect(page.getByText("Puzzle 1 of 10")).toBeVisible();
+  await expect(page.getByText("0 of 10 solved · +0 pts this round")).toBeVisible();
+  await answer(page, puzzles[0].answer);
+  await expect(page.getByRole("status")).toContainText("you already solved this one, so no extra points");
+  await expect(score(page)).toHaveText("90");
+
+  // Finishing the last puzzle for the first time still earns its points.
+  await page.getByRole("button", { name: "Next puzzle →" }).click();
+  for (let i = 1; i < 9; i++) await page.getByRole("button", { name: "Skip →" }).click();
+  await answer(page, puzzles[9].answer);
+  await expect(page.getByRole("status")).toContainText("Correct! +10 points.");
+  await page.getByRole("button", { name: "See results →" }).click();
+  await expect(page.getByTestId("final-score")).toHaveText("2 / 10correct");
+  await expect(page.getByText("+10 points earned this round")).toBeVisible();
+  await expect(score(page)).toHaveText("100");
+
+  // Back on the difficulty screen, saved progress shows the level fully solved.
+  await page.getByRole("link", { name: "Choose difficulty" }).click();
+  await expect(page).toHaveURL(/\/play\/countries$/);
+  const medium = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Medium" }) });
+  await expect(medium.getByText("10 of 10 solved")).toBeVisible();
+  await medium.getByRole("link", { name: "Play Medium" }).click();
+  await expect(page.getByRole("heading", { name: "🎉 Level complete!" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to categories" }).click();
+  await expect(page).toHaveURL(/\/home$/);
 });

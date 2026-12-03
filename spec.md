@@ -3,8 +3,8 @@
 **Course:** SEIS 606 – Vibe Coding  
 **Project:** Project 2  
 **Team Members:** Ezana Asfaw and Uchenna Obidiegwu  
-**Version:** 0.4 – Proposed Update (pending team review; builds on v0.3, also pending)  
-**Date:** November 23, 2026
+**Version:** 0.5 – Proposed Update (pending team review; builds on v0.3 and v0.4, also pending)  
+**Date:** December 3, 2026
 
 ## 1. Project Overview
 
@@ -86,11 +86,15 @@ These rules apply to registration, email verification, and login in both version
 - The Movies card shows a movie-related visual, the name "Movies", the description "Guess the movie title using emojis.", and a "Play Movies" button.
 - The Countries card shows a globe, map, or travel visual, the name "Countries", the description "Guess the country using emojis.", and a "Play Countries" button.
 - Each category opens its own game and uses its own separate puzzle collection.
+- After choosing a category, users choose a difficulty level: Easy, Medium, or Hard. Each level contains exactly 10 puzzles, and clues become progressively harder from Easy to Hard.
+- No puzzle appears in more than one difficulty level or category.
+- The game screen shows the selected category and difficulty.
 - Game screens provide a way to return to category selection and a way to log out.
 - Each puzzle displays emojis representing a movie or country.
 - Users type their answers into a text field.
 - The application indicates whether an answer is correct or incorrect.
 - Players can use text hints when a puzzle is unclear.
+- After the last puzzle in a level, the game shows a final score for that round (puzzles solved out of 10 and points earned) with options to replay the level, choose another difficulty, or return to category selection.
 
 ### Scoring and Progress
 
@@ -114,17 +118,18 @@ We will use consistent rules in both versions.
 9. Solving a puzzle for the first time earns 10 points.
 10. Using a hint does not reduce the points earned.
 11. A puzzle's answer is not shown to the player until they solve it. Answers are checked on the server.
+12. Replaying a level starts a fresh round with every clue hidden again. Correct answers count toward that round's score, but points are only added to the player's saved total the first time each puzzle is solved (rule 7).
 
 We will use a shared list of puzzles and accepted answers so that both applications are evaluated fairly.
 
 ### Proposed Shared Puzzle Dataset (draft)
 
-Uchenna has proposed a starter dataset of 10 movie puzzles and 10 country puzzles, stored as plain JSON so either build can use it:
+Uchenna has proposed a starter dataset of 30 movie puzzles and 30 country puzzles (10 Easy, 10 Medium, and 10 Hard in each category), stored as plain JSON so either build can use it. The original 10 puzzles in each category form the Easy level:
 
 - `guessmoji-claude/src/data/puzzles/movies.json`
 - `guessmoji-claude/src/data/puzzles/countries.json`
 
-Each puzzle has an `id`, the `emojis` clue, the main `answer`, a list of `accepted` alternative names, and a text `hint`. The dataset is a draft until both partners agree on it. Puzzles use only emoji and text, with no posters, logos, or other copyrighted images.
+Each puzzle has an `id`, a `difficulty` (`easy`, `medium`, or `hard`), the `emojis` clue, the main `answer`, a list of `accepted` alternative names, and a text `hint`. The dataset is a draft until both partners agree on it. Puzzles use only emoji and text, with no posters, logos, or other copyrighted images.
 
 ## 5. Acceptance Tests
 
@@ -134,8 +139,8 @@ Each puzzle has an `id`, the `emojis` clue, the main `answer`, a list of `accept
 | AT-02 | Register using an existing email | Duplicate account is rejected |
 | AT-03 | Log in with valid credentials for a verified account | User can access their account |
 | AT-04 | Log in with incorrect credentials | Login is rejected with an appropriate message |
-| AT-05 | Select Movies | Movie emoji puzzles appear |
-| AT-06 | Select Countries | Country emoji puzzles appear |
+| AT-05 | Select Movies, then a difficulty | Movie emoji puzzles for the selected difficulty appear |
+| AT-06 | Select Countries, then a difficulty | Country emoji puzzles for the selected difficulty appear |
 | AT-07 | Submit a correct answer | Correct answer is accepted and points are awarded |
 | AT-08 | Submit an incorrect answer | Incorrect-answer message appears and no points are awarded |
 | AT-09 | Submit an answer with different capitalization or extra spaces | Answer is evaluated correctly |
@@ -177,6 +182,19 @@ To verify the account rules in detail, each build should also pass the checks be
 | Successful logout | Account Rule 21, AT-12 |
 | Opening the category screen without logging in | Account Rules 19–20 |
 
+### Supporting Difficulty Level Checklist
+
+These checks cover the difficulty levels. They support AT-05 to AT-12 and are **not scored separately**.
+
+| Check | Related tests or rules |
+|---|---|
+| Each category offers Easy, Medium, and Hard | AT-05, AT-06 |
+| Each category and difficulty contains exactly 10 puzzles, with no puzzle repeated | AT-05, AT-06 |
+| Selecting a difficulty loads that level's puzzles, and the game screen shows the category and difficulty | AT-05, AT-06 |
+| The final score appears after the last puzzle in a level | Emoji Guessing Game |
+| Replaying a level hides the clues again and awards no duplicate points | AT-11, Game Rule 12 |
+| Progress for each difficulty level is saved | AT-12 |
+
 ## 6. Data Requirements
 
 Our application will need to store:
@@ -186,7 +204,7 @@ Our application will need to store:
 - Login sessions.
 - Failed login attempts and account lockout times.
 - Password reset links.
-- Emoji puzzles and accepted answers.
+- Emoji puzzles, their difficulty levels, and accepted answers.
 - Scores.
 - Completed puzzles and player progress, recorded so that each puzzle can award points to a player only once.
 
@@ -254,5 +272,6 @@ We also clarified that each of us will review our own AI-generated application a
 | 0.2 | November 18, 2026 | Ezana Asfaw (draft for team review) | Added the full Risks & Governance table, clarified responsibilities and AI oversight, expanded acceptance tests for edge cases and security, and updated data requirements following peer review. |
 | 0.3 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules for password requirements, email verification, resending verification emails, and blocking unverified accounts from logging in. Added login lockout after 3 failed attempts and a forgot-password option. Updated AT-01 and AT-03, added AT-14 to AT-20, and added verification, session, lockout, and password reset data to the data requirements. |
 | 0.4 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules 19–21 for protected screens, server-side session checks, and logout. Described the category selection screen and separate puzzle collections. Extended answer matching to ignore punctuation and accents, and added game rules 9–11 (10 points per puzzle, free hints, answers hidden until solved). Added the proposed draft puzzle dataset and a supporting authentication test checklist that is not scored separately. No acceptance tests or evaluation weights changed. |
+| 0.5 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each per category, chosen after the category. Added the end-of-level final score with replay, game rule 12 (replays award no duplicate points), and a `difficulty` field in the puzzle dataset, which grows to 30 puzzles per category (the original 10 become Easy). Reworded AT-05 and AT-06 to include choosing a difficulty and added a supporting difficulty level checklist that is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 
 We will review these proposed revisions together before finalizing the specification.

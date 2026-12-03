@@ -34,7 +34,8 @@ the database to simulate 24 hours passing.
 
 `e2e/game.spec.ts` covers the category screen, AT-05 to AT-13 (separate collections, correct/incorrect/
 blank answers, capitalization and spacing, duplicate points, progress after logout, private progress),
-and access control for `/home`, `/play/*` and the answer API.
+difficulty selection (Easy/Medium/Hard load their own 10 puzzles), the final score, replay without repeat
+points, and access control for `/home`, `/play/*` and the answer API.
 
 ## Setup
 
@@ -55,7 +56,11 @@ emails (with the link) to the terminal instead of sending them. Accounts are sto
 | `/forgot-password` | Request a password reset link by email |
 | `/reset-password?token=…` | Link from the reset email: choose a new password |
 | `/home` | Category selection (first screen after login): Movies and Countries cards with progress, total score, Log Out |
-| `/play/movies`, `/play/countries` | The game for each category: emoji clue, answer box, hint, Previous/Skip/Next, ← Categories, Log Out |
+| `/play/movies`, `/play/countries` | Difficulty selection for the category: Easy, Medium, and Hard, each with its own progress, ← Categories |
+| `/play/{category}/{easy\|medium\|hard}` | The game for one level (10 puzzles): category and difficulty shown, emoji clue, answer box, hint, Previous/Skip/Next, round score, final-score screen with Replay level / Choose difficulty / Back to categories, ← Difficulty, Log Out |
+
+Puzzles live in `src/data/puzzles/{movies,countries}.json`; each has a `difficulty` field. The server checks at startup
+that every category has exactly 10 puzzles per difficulty and no repeated answers (`src/server/puzzles.ts`).
 
 Registration, email verification, resend, login (with lockout), logout, and password reset are implemented against the SQLite
 database. No credentials are hardcoded or simulated.

@@ -7,12 +7,12 @@ import styles from "./AppHeader.module.css";
 type Props = {
   email: string;
   score: number;
-  /** Shows a "← Categories" link (on game screens). */
-  showBack?: boolean;
+  /** Optional "← …" link to the previous screen, e.g. { href: "/home", label: "Categories" }. */
+  back?: { href: string; label: string };
 };
 
-/** Top bar for logged-in screens: logo, optional back link, score, email, and Log Out. */
-export function AppHeader({ email, score, showBack }: Props) {
+/** Top bar for logged-in screens: logo (returns Home), optional back link, score, email, and Log Out. */
+export function AppHeader({ email, score, back }: Props) {
   return (
     <header className={styles.bar}>
       <div className={styles.left}>
@@ -20,9 +20,9 @@ export function AppHeader({ email, score, showBack }: Props) {
           {/* Navigation only: returns to the Home Screen and keeps the session. */}
           <Logo href="/home" label="Return Home" />
         </span>
-        {showBack && (
-          <Link href="/home" className={styles.back}>
-            <span aria-hidden="true">←</span> Categories
+        {back && (
+          <Link href={back.href} className={styles.back}>
+            <span aria-hidden="true">←</span> {back.label}
           </Link>
         )}
       </div>

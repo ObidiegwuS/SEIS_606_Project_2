@@ -62,16 +62,48 @@
   border: 1px solid var(--border);
 }
 .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.complete {
+.points { margin: 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
+
+/* Results screen at the end of a level */
+.results {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-radius: var(--radius-lg);
-  background: var(--success-soft);
-  border: 1px solid var(--success);
+  gap: 0.625rem;
+  padding: clamp(1.5rem, 5vw, 2.25rem);
   text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
 }
-.completeTitle { margin: 0; font-weight: 700; color: var(--success-text); }
-.points { margin: 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
+.resultsTitle { margin: 0; font-size: 1.625rem; letter-spacing: -0.01em; }
+.resultsTitle:focus { outline: none; }
+.resultsLevel { margin: 0; color: var(--text-muted); font-weight: 600; }
+.finalScore {
+  margin: 0.25rem 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: clamp(2.5rem, 10vw, 3.25rem);
+  font-weight: 800;
+  color: var(--accent-text);
+  line-height: 1.1;
+}
+.finalScoreLabel { font-size: 1.125rem; font-weight: 700; color: var(--text-muted); }
+.roundPoints {
+  margin: 0;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success-text);
+  font-weight: 700;
+}
+.resultsNote { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+.resultsActions {
+  margin-top: 0.75rem;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
