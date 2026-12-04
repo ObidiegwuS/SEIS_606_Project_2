@@ -53,6 +53,16 @@ const SCHEMA = `
     completed_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, puzzle_id)
   );
+
+  -- Per-player, per-category state that survives a category refresh. The shuffle seed sets the
+  -- puzzle order inside each difficulty level; no row means the original order (never refreshed).
+  CREATE TABLE IF NOT EXISTS category_state (
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category     TEXT NOT NULL,
+    shuffle_seed INTEGER NOT NULL,
+    refreshed_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, category)
+  );
 `;
 
 // Cache on globalThis so dev-mode hot reloads don't open a new handle each time.

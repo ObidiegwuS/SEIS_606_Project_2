@@ -18,12 +18,28 @@ type Feedback =
   | { tone: "error"; text: string; loginLink?: boolean }
   | null;
 
-type Props = { categoryName: string; puzzles: BoardPuzzle[] };
+type Props = {
+  categoryName: string;
+  /** e.g. "Easy". Shown in the board's label and on the results screen. */
+  levelName: string;
+  /** Difficulty selection screen for this category. */
+  levelsHref: string;
+  puzzles: BoardPuzzle[];
+};
 
-export function GameBoard({ categoryName, puzzles: initial }: Props) {
+/**
+ * Plays one level (one category at one difficulty). The first round picks up
+ * saved progress; "Replay level" starts a fresh round with every clue hidden
+ * again. Points still come only from the server, which awards each puzzle once.
+ */
+export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initial }: Props) {
   const router = useRouter();
   const [puzzles, setPuzzles] = useState(initial);
   const [index, setIndex] = useState(() => Math.max(0, initial.findIndex((p) => !p.solved)));
+  // A level already fully solved opens on its results screen.
+  const [finished, setFinished] = useState(() => initial.length > 0 && initial.every((p) => p.solved));
+  const [roundPoints, setRoundPoints] = useState(0);
+  const [round, setRound] = useState(1);
   const [answer, setAnswer] = useState("");
   const [fieldError, setFieldError] = useState<string>();
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -31,6 +47,7 @@ export function GameBoard({ categoryName, puzzles: initial }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLHeadingElement>(null);
   const hintId = useId();
 
   const puzzle = puzzles[index];
@@ -46,10 +63,29 @@ export function GameBoard({ categoryName, puzzles: initial }: Props) {
     setHintOpen(false);
   }
 
+  function finish() {
+    goTo(index);
+    setFinished(true);
+  }
+
+  /** New round: every clue unsolved again, round score back to zero. Saved progress is untouched. */
+  function replay() {
+    setPuzzles((prev) => prev.map(({ answer: _answer, ...p }) => ({ ...p, solved: false })));
+    setRoundPoints(0);
+    setFinished(false);
+    setRound((r) => r + 1);
+    goTo(0);
+  }
+
   // Put the cursor in the answer box whenever a new unsolved puzzle is shown.
   useEffect(() => {
-    if (puzzle && !puzzle.solved) inputRef.current?.focus({ preventScroll: true });
-  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (puzzle && !puzzle.solved && !finished) inputRef.current?.focus({ preventScroll: true });
+  }, [index, round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Move focus to the results heading so screen readers announce the final score.
+  useEffect(() => {
+    if (finished) resultsRef.current?.focus({ preventScroll: true });
+  }, [finished]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -76,6 +112,7 @@ export function GameBoard({ categoryName, puzzles: initial }: Props) {
     }
 
     setPuzzles((prev) => prev.map((p) => (p.id === puzzle.id ? { ...p, solved: true, answer: res.answer } : p)));
+    setRoundPoints((pts) => pts + res.pointsAwarded);
     setFeedback({
       tone: "success",
       text:
@@ -88,28 +125,60 @@ export function GameBoard({ categoryName, puzzles: initial }: Props) {
   }
 
   if (!puzzle) {
-    return <FormAlert tone="error">No puzzles are available in this category yet.</FormAlert>;
+    return <FormAlert tone="error">No puzzles are available at this level yet.</FormAlert>;
   }
 
+  const boardLabel = `${categoryName} – ${levelName} puzzles`;
+
+  if (finished) {
+    const unearned = solvedCount * POINTS_PER_PUZZLE - roundPoints;
+    return (
+      <section className={styles.board} aria-label={boardLabel}>
+        <div className={styles.results}>
+          <h2 ref={resultsRef} tabIndex={-1} className={styles.resultsTitle}>
+            {allSolved ? "🎉 Level complete!" : "Level finished"}
+          </h2>
+          <p className={styles.resultsLevel}>
+            {categoryName} · {levelName}
+          </p>
+          <p className={styles.finalScore} data-testid="final-score">
+            {solvedCount} / {puzzles.length}
+            <span className={styles.finalScoreLabel}>correct</span>
+          </p>
+          <p className={styles.roundPoints}>
+            +{roundPoints} points earned this round
+          </p>
+          {unearned > 0 && (
+            <p className={styles.resultsNote}>
+              Points are only awarded the first time you solve each puzzle.
+            </p>
+          )}
+          <div className={styles.resultsActions}>
+            <Button onClick={replay}>Replay level</Button>
+            <ButtonLink href={levelsHref} variant="secondary">
+              Choose difficulty
+            </ButtonLink>
+            <ButtonLink href="/home" variant="secondary">
+              Back to categories
+            </ButtonLink>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const showResultsNext = isLast || allSolved;
+
   return (
-    <section className={styles.board} aria-label={`${categoryName} puzzles`}>
+    <section className={styles.board} aria-label={boardLabel}>
       <div className={styles.meta}>
         <p className={styles.counter}>
           Puzzle {index + 1} of {puzzles.length}
         </p>
         <p className={styles.solvedCount}>
-          {solvedCount} of {puzzles.length} solved
+          {solvedCount} of {puzzles.length} solved · +{roundPoints} pts this round
         </p>
       </div>
-
-      {allSolved && (
-        <div className={styles.complete} role="status">
-          <p className={styles.completeTitle}>🎉 You&apos;ve solved every {categoryName} puzzle!</p>
-          <ButtonLink href="/home" variant="secondary">
-            Back to categories
-          </ButtonLink>
-        </div>
-      )}
 
       <div className={styles.card}>
         <p className={styles.clueLabel} id="clue-label">
@@ -180,11 +249,10 @@ export function GameBoard({ categoryName, puzzles: initial }: Props) {
         </Button>
         <Button
           ref={nextRef}
-          variant={puzzle.solved && !isLast ? "primary" : "secondary"}
-          onClick={() => goTo(index + 1)}
-          disabled={isLast}
+          variant={puzzle.solved ? "primary" : "secondary"}
+          onClick={() => (showResultsNext ? finish() : goTo(index + 1))}
         >
-          {puzzle.solved ? "Next puzzle →" : "Skip →"}
+          {showResultsNext ? "See results →" : puzzle.solved ? "Next puzzle →" : "Skip →"}
         </Button>
       </nav>
       <p className={styles.points}>Each new puzzle you solve earns {POINTS_PER_PUZZLE} points.</p>

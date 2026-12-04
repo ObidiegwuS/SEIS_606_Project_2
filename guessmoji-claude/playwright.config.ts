@@ -9,6 +9,8 @@ import path from "node:path";
  */
 const APP_PORT = 3100;
 const SMTP_PORT = 2525;
+// Separate build folder, so `npm run test:e2e` never rebuilds `.next`, which the live demo serves.
+const E2E_DIST_DIR = ".next-e2e";
 process.env.E2E_DIR ??= path.join(os.tmpdir(), `guessmoji-e2e-${Date.now()}`);
 process.env.E2E_DB ??= path.join(process.env.E2E_DIR, "e2e.db");
 
@@ -47,6 +49,7 @@ export default defineConfig({
       timeout: 180_000,
       reuseExistingServer: false,
       env: {
+        NEXT_DIST_DIR: E2E_DIST_DIR,
         DATABASE_PATH: process.env.E2E_DB,
         APP_URL: `http://localhost:${APP_PORT}`,
         SMTP_HOST: "127.0.0.1",

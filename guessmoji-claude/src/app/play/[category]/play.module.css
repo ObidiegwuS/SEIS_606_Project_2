@@ -12,3 +12,37 @@
 .visual { margin: 0; font-size: 2rem; letter-spacing: 0.08em; }
 .title { margin: 0; font-size: clamp(1.75rem, 5vw, 2.25rem); letter-spacing: -0.02em; }
 .description { margin: 0; color: var(--text-muted); }
+
+/* Category + difficulty shown on the game screen */
+.levelTag {
+  justify-self: center;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Difficulty selection */
+.levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.level {
+  display: flex;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding: clamp(1.125rem, 4vw, 1.5rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.levelText { flex: 1; min-width: 0; display: grid; gap: 0.375rem; }
+.levelTitle { margin: 0; font-size: 1.375rem; letter-spacing: -0.01em; }
+.levelDescription { margin: 0; color: var(--text-muted); }
+.progress { display: grid; gap: 0.25rem; padding-top: 0.25rem; }
+.bar { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--success); border-radius: inherit; }
+.progressText { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+@media (max-width: 480px) {
+  .level { flex-direction: column; align-items: stretch; }
+}

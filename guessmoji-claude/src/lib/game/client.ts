@@ -32,3 +32,32 @@ export async function checkAnswer(puzzleId: string, answer: string): Promise<Ans
     message: typeof payload.message === "string" ? payload.message : "Something went wrong. Please try again.",
   };
 }
+
+export type RefreshResponse = { ok: true; score: number } | { ok: false; message: string };
+
+/** Browser-side call to refresh (reset and reshuffle) one category. */
+export async function refreshCategory(category: string): Promise<RefreshResponse> {
+  let res: Response;
+  try {
+    res = await fetch("/api/game/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ category }),
+    });
+  } catch {
+    return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+  }
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = await res.json();
+  } catch {
+    /* non-JSON */
+  }
+  if (res.ok) return { ok: true, score: Number(payload.score) };
+  if (res.status === 401) return { ok: false, message: "Your session has ended. Please log in again." };
+  return {
+    ok: false,
+    message: typeof payload.message === "string" ? payload.message : "Something went wrong. Please try again.",
+  };
+}

@@ -4,8 +4,8 @@
 **Project:** Project 2  
 **Team Members:** Ezana Asfaw and Uchenna Obidiegwu  
 **Project Approach:** Platform Bake-off  
-**Version:** 0.4 – Proposed Update (pending team review; builds on v0.3, also pending)  
-**Date:** November 23, 2026
+**Version:** 0.6 – Proposed Update (pending team review; builds on v0.3, v0.4, and v0.5, also pending)  
+**Date:** December 3, 2026
 
 ## 1. Project Overview
 
@@ -48,6 +48,8 @@ Both versions must follow the same specification.
 | F9 | Registration enforces the shared password requirements, and only accounts with a verified email address can log in. |
 | F10 | Accounts are locked for 24 hours after 3 failed login attempts, and users can reset a forgotten password by email. |
 | F11 | Category selection and game screens are available only to logged-in, verified users, checked on the server. Logging out ends the session on the server. |
+| F12 | Each category offers Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each. Players choose a difficulty before playing, see the selected category and difficulty during the game, and see a final score at the end of a level with options to replay it or return to selection. Replays award no duplicate points. |
+| F13 | Each category has its own refresh button. After confirmation, it resets that category's points and progress at all three difficulty levels and reshuffles its puzzles, without affecting the other category. |
 
 Both applications must also follow the account rules, answer-validation rules, and data requirements described in `spec.md`.
 
@@ -74,7 +76,7 @@ We want our comparison to be fair and consistent.
 
 We will agree on the shared puzzle dataset and time budget before comparing our builds.
 
-Uchenna has proposed a draft dataset of 10 movie and 10 country puzzles in plain JSON (see `spec.md`, section 4), along with shared scoring rules: 10 points per puzzle solved, free hints, and answer matching that ignores capitalization, spaces, punctuation, and accents. Both builds will use the agreed dataset and rules once we approve them.
+Uchenna has proposed a draft dataset of 30 movie and 30 country puzzles (10 Easy, 10 Medium, and 10 Hard per category) in plain JSON (see `spec.md`, section 4), along with shared scoring rules: 10 points per puzzle solved, free hints, and answer matching that ignores capitalization, spaces, punctuation, and accents. Both builds will use the agreed dataset and rules once we approve them.
 
 We will also record our development time and major AI-generated errors requiring correction.
 
@@ -88,8 +90,8 @@ We updated our acceptance tests to match the revised specification and address a
 | AT-02 | Register with an existing email | Duplicate account is rejected. |
 | AT-03 | Log in with valid credentials for a verified account | User can access their account. |
 | AT-04 | Log in with incorrect credentials | Login is rejected with an appropriate message. |
-| AT-05 | Select Movies | Movie emoji puzzles appear. |
-| AT-06 | Select Countries | Country emoji puzzles appear. |
+| AT-05 | Select Movies, then a difficulty | Movie emoji puzzles for the selected difficulty appear. |
+| AT-06 | Select Countries, then a difficulty | Country emoji puzzles for the selected difficulty appear. |
 | AT-07 | Submit a correct answer | Points are awarded. |
 | AT-08 | Submit an incorrect answer | A message appears and no points are awarded. |
 | AT-09 | Submit an answer with different capitalization or extra spaces | Answer is evaluated correctly. |
@@ -113,7 +115,7 @@ We will evaluate both versions using a shared scoring system.
 
 | Criterion | Weight | Evaluation Method |
 |---|---:|---|
-| Functionality | 30% | Percentage of the 20 acceptance tests passed. The supporting authentication test checklist in `spec.md` is not scored separately. |
+| Functionality | 30% | Percentage of the 20 acceptance tests passed. The supporting authentication and difficulty level checklists in `spec.md` are not scored separately. |
 | Security | 20% | Review authentication, private data protection, and identified security issues using the same checklist. |
 | Maintainability | 20% | Review code organization and measure the effort required to make the same small change in each build. |
 | Development Effort | 15% | Compare human development hours and the number of AI corrections required. |
@@ -243,3 +245,5 @@ We will use GitHub pull requests to preserve a reviewable history of changes.
 | 0.2 | November 18, 2026 | Ezana & Uchenna| Clarified partner responsibilities and AI oversight, aligned acceptance tests with the revised specification, expanded repository workflow, added contract-compliance checks, and clarified the comparison and decision-making process following Adam and Ryan's peer review. |
 | 0.3 | November 23, 2026 | Uchenna (draft for team review) | Added email verification to F1, a new F9 for password requirements and verified-only login, and a new F10 for login lockout and password reset. Updated AT-01 and AT-03, added AT-14 to AT-20, and changed the Functionality criterion from 13 to 20 acceptance tests. Added the free SMTP email approach to Costs and Data. Requires Ezana's approval. |
 | 0.4 | November 23, 2026 | Uchenna (draft for team review) | Expanded F2 to cover the category selection screen and separate puzzle collections, and added F11 for protected screens and logout. Added the proposed draft puzzle dataset and shared scoring rules to the fairness rules. Clarified that the supporting authentication test checklist is not scored separately. No acceptance tests or evaluation weights changed. Requires Ezana's approval. |
+| 0.5 | December 3, 2026 | Uchenna (draft for team review) | Added F12 for Easy, Medium, and Hard difficulty levels (10 unique puzzles each per category), the end-of-level final score, and replay without duplicate points. Expanded the proposed shared dataset to 30 puzzles per category. Reworded AT-05 and AT-06 to include choosing a difficulty. Noted the new supporting difficulty level checklist, which is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
+| 0.6 | December 3, 2026 | Uchenna (draft for team review) | Added F13 for a per-category refresh that resets that category's points and progress at all difficulty levels and reshuffles its puzzles. Amended the duplicate-points rule in `spec.md` (rule 7) so a refreshed category can earn points again. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
