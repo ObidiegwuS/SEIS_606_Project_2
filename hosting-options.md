@@ -1,6 +1,6 @@
 # GuessMoji (Claude build) – Hosting Options
 
-**Status:** Uchenna chose **Render's free tier** on December 4, 2026, keeping SQLite with Litestream backups to Backblaze B2 (no database rewrite) and sending email through Brevo's HTTPS API, because Render's free tier blocks SMTP. The configuration is on branch `render-hosting`; see `guessmoji-claude/DEPLOY.md`. Deploying still needs Ezana's approval (AGENTS.md §3).
+**Status:** Uchenna chose **Render's free tier** on December 4, 2026, keeping SQLite with Litestream backups to Backblaze B2 (no database rewrite) and sending email through Brevo's HTTPS API, because Render's free tier blocks SMTP. The configuration is on branch `render-hosting`; see `guessmoji-claude/DEPLOY.md`. **Live since December 4, 2026 at <https://guessmoji-4zrj.onrender.com>.** Deploying still needs Ezana's approval (AGENTS.md §3).
 **Date:** December 4, 2026
 
 ## Problem

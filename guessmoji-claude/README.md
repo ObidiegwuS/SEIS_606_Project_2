@@ -162,15 +162,19 @@ field errors are shown under the matching input.
 
 ## Cloud hosting (Render)
 
-The app can run on Render's free tier, independently of any team member's computer, with the
+**Live link:** <https://guessmoji-4zrj.onrender.com> (always available; after 15 idle minutes the
+first visit takes about a minute while the free server wakes up)
+
+The app runs on Render's free tier, independently of any team member's computer, with the
 SQLite database backed up continuously to Backblaze B2 by Litestream. Setup, updating and
 recovery steps are in [DEPLOY.md](DEPLOY.md). Deploying requires approval from both team members
 (AGENTS.md §3).
 
 ## Public demo link (Mac + ngrok, the earlier setup)
 
-**Live link:** <https://neutron-kissable-sketch.ngrok-free.dev> (only while the Mac is on; see
-[Cloud hosting](#cloud-hosting-render) for the always-available version)
+**Retired on December 4, 2026.** The demo moved to [Render](#cloud-hosting-render), and the
+Mac services were uninstalled. Don't restart them with the old local database: it's out of date,
+and the live data is now on Render and in Backblaze B2. The steps below are kept for reference.
 
 The demo runs on a team member's Mac and is published through a free
 [ngrok](https://ngrok.com) account with one permanent free domain. No credit card, paid plan or

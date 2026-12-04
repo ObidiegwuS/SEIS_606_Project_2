@@ -2,6 +2,10 @@
 
 The app runs in the cloud and no longer depends on Uchenna's Mac being switched on.
 
+**Live:** <https://guessmoji-4zrj.onrender.com>. Deployed from branch `render-hosting` on
+December 4, 2026. Tested: existing data carried over, sign-up email arrives (in spam), points
+survive a restart, and the site works with the Mac shut down.
+
 ## How it fits together
 
 | Piece | Service (free plan) | Why |
