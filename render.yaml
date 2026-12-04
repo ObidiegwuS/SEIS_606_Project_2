@@ -1,0 +1,32 @@
+# Render Blueprint for the Claude build of GuessMoji (free web service).
+# Setup and maintenance steps: guessmoji-claude/DEPLOY.md
+services:
+  - type: web
+    name: guessmoji
+    runtime: docker
+    plan: free
+    rootDir: guessmoji-claude
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    autoDeployTrigger: commit
+    envVars:
+      # Values marked sync: false are typed into Render's dashboard, never committed.
+      - key: APP_URL                       # e.g. https://guessmoji.onrender.com
+        sync: false
+      - key: DATABASE_PATH
+        value: /var/data/guessmoji.db
+      - key: LITESTREAM_BUCKET             # Backblaze B2 bucket name
+        sync: false
+      - key: LITESTREAM_ENDPOINT           # e.g. s3.us-west-004.backblazeb2.com
+        sync: false
+      - key: LITESTREAM_REGION             # e.g. us-west-004
+        sync: false
+      - key: LITESTREAM_ACCESS_KEY_ID      # B2 application key ID
+        sync: false
+      - key: LITESTREAM_SECRET_ACCESS_KEY  # B2 application key
+        sync: false
+      - key: BREVO_API_KEY                 # Render's free tier blocks SMTP, so email goes over HTTPS
+        sync: false
+      - key: MAIL_FROM                     # e.g. GuessMoji <your-verified-sender@example.com>
+        sync: false

@@ -1,0 +1,12 @@
+# Never send secrets, local data or build output into the image.
+.env
+.env*.local
+data/
+node_modules/
+.next/
+.next-e2e/
+test-results/
+playwright-report/
+coverage/
+*.tsbuildinfo
+.git

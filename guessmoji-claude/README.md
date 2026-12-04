@@ -157,11 +157,20 @@ field errors are shown under the matching input.
 |---|---|
 | `APP_URL` | Base URL used in verification links. **Required in production** (the request Host header is not trusted). |
 | `DATABASE_PATH` | SQLite file path (default `./data/guessmoji.db`). |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP server for verification emails. Required in production. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP server for verification emails. Required in production unless `BREVO_API_KEY` is set. |
+| `BREVO_API_KEY`, `MAIL_FROM` | Send email through Brevo's HTTPS API instead of SMTP (used on Render, whose free tier blocks SMTP ports). |
 
-## Public demo link (free hosting)
+## Cloud hosting (Render)
 
-**Live link:** <https://neutron-kissable-sketch.ngrok-free.dev>
+The app can run on Render's free tier, independently of any team member's computer, with the
+SQLite database backed up continuously to Backblaze B2 by Litestream. Setup, updating and
+recovery steps are in [DEPLOY.md](DEPLOY.md). Deploying requires approval from both team members
+(AGENTS.md §3).
+
+## Public demo link (Mac + ngrok, the earlier setup)
+
+**Live link:** <https://neutron-kissable-sketch.ngrok-free.dev> (only while the Mac is on; see
+[Cloud hosting](#cloud-hosting-render) for the always-available version)
 
 The demo runs on a team member's Mac and is published through a free
 [ngrok](https://ngrok.com) account with one permanent free domain. No credit card, paid plan or

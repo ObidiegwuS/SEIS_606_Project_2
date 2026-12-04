@@ -75,7 +75,9 @@ export function getDb(): DatabaseSync {
   if (file !== ":memory:") {
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
-  const db = new DatabaseSync(file);
+  // Wait up to 5 s for a lock instead of failing at once: in the cloud, Litestream briefly
+  // locks the file while it copies changes to backup storage.
+  const db = new DatabaseSync(file, { timeout: 5000 });
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
   migrate(db);

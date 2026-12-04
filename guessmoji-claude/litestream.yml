@@ -1,0 +1,12 @@
+# Litestream: streams the SQLite database to S3-compatible storage (Backblaze B2 free tier)
+# and restores it when the server starts. Values come from environment variables, which
+# are set as secrets on Render (never committed). Credentials are read automatically from
+# LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY.
+dbs:
+  - path: ${DATABASE_PATH}
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: guessmoji
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: ${LITESTREAM_REGION}

@@ -2,8 +2,10 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 
 /**
- * Sends mail via SMTP settings from the environment (see .env.example).
- * If SMTP_HOST is not set outside production, the message is printed to the
+ * Sends mail via Brevo's HTTPS API when BREVO_API_KEY is set (needed on hosts that
+ * block outbound SMTP ports, such as Render's free tier), otherwise via SMTP settings
+ * from the environment (see .env.example).
+ * If neither is set outside production, the message is printed to the
  * server console instead so the link can be opened during local development.
  * The account stays unverified until that link is actually used.
  */
@@ -23,11 +25,35 @@ function getTransporter(): Transporter | null {
 
 type Message = { subject: string; text: string; html: string };
 
-async function send(to: string, { subject, text, html }: Message): Promise<void> {
+/** Parses MAIL_FROM / SMTP_FROM, e.g. `GuessMoji <you@example.com>` or a bare address. */
+export function parseSender(from: string): { email: string; name?: string } {
+  const m = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  if (m) return m[1] ? { name: m[1], email: m[2].trim() } : { email: m[2].trim() };
+  return { email: from.trim() };
+}
+
+async function sendWithBrevo(apiKey: string, to: string, { subject, text, html }: Message): Promise<void> {
+  const from = process.env.MAIL_FROM || process.env.SMTP_FROM;
+  if (!from) throw new Error("MAIL_FROM is not configured (needed with BREVO_API_KEY)");
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: parseSender(from), to: [{ email: to }], subject, htmlContent: html, textContent: text }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    // Brevo's error body holds a code and message only, never the key.
+    throw new Error(`Brevo rejected the email (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  }
+}
+
+async function send(to: string, message: Message): Promise<void> {
+  if (process.env.BREVO_API_KEY) return sendWithBrevo(process.env.BREVO_API_KEY, to, message);
+  const { subject, text, html } = message;
   const t = getTransporter();
   if (!t) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("SMTP is not configured (SMTP_HOST missing)");
+      throw new Error("Email is not configured (set BREVO_API_KEY or SMTP_HOST)");
     }
     const link = text.match(/https?:\/\/\S+/)?.[0] ?? "";
     console.info(`\n[dev mail] To: ${to}\n[dev mail] Subject: ${subject}\n[dev mail] ${link}\n`);
