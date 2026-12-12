@@ -40,6 +40,42 @@
   font-size: 0.875rem;
   font-weight: 700;
 }
+.revealed { display: flex; flex-direction: column; gap: 0.5rem; }
+.revealedBadge {
+  display: inline-block;
+  margin-right: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.revealedNote { margin: 0; text-align: center; color: var(--text-muted); font-size: 0.9rem; }
+.revealBox { display: flex; justify-content: center; }
+.revealToggle {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.revealToggle:hover { background: var(--accent-soft); }
+.revealConfirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+}
+.revealWarning { margin: 0; color: var(--danger-text); font-weight: 600; }
+.revealActions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .hintBox { display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
 .hintToggle {
   min-height: 44px;

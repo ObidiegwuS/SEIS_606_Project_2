@@ -35,7 +35,7 @@ the database to simulate 24 hours passing.
 `e2e/game.spec.ts` covers the category screen, AT-05 to AT-13 (separate collections, correct/incorrect/
 blank answers, capitalization and spacing, duplicate points, progress after logout, private progress),
 difficulty selection (Easy/Medium/Hard load their own 10 puzzles), the final score, replay without repeat
-points, per-category refresh (cancel keeps progress; refreshing one category leaves the other unchanged), and access control for `/home`, `/play/*` and the answer API.
+points, per-category refresh (cancel keeps progress; refreshing one category leaves the other unchanged), revealing an answer (no points until a refresh), and access control for `/home`, `/play/*` and the answer API.
 
 ## Setup
 
@@ -57,7 +57,7 @@ emails (with the link) to the terminal instead of sending them. Accounts are sto
 | `/reset-password?token=…` | Link from the reset email: choose a new password |
 | `/home` | Category selection (first screen after login): Movies and Countries cards with progress, a ↻ refresh button per category (confirm, then reset that category's points and progress at all levels and reshuffle its puzzles via `POST /api/game/refresh`), total score, Log Out |
 | `/play/movies`, `/play/countries` | Difficulty selection for the category: Easy, Medium, and Hard, each with its own progress, ← Categories |
-| `/play/{category}/{easy\|medium\|hard}` | The game for one level (10 puzzles): category and difficulty shown, emoji clue, answer box, hint, Previous/Skip/Next, round score, final-score screen with Replay level / Choose difficulty / Back to categories, ← Difficulty, Log Out |
+| `/play/{category}/{easy\|medium\|hard}` | The game for one level (10 puzzles): category and difficulty shown, emoji clue, answer box, hint, 👁 Reveal answer after a wrong answer (with a warning), Previous/Skip/Next, round score, final-score screen with Replay level / Choose difficulty / Back to categories, ← Difficulty, Log Out |
 
 Puzzles live in `src/data/puzzles/{movies,countries}.json`; each has a `difficulty` field. The server checks at startup
 that every category has exactly 10 puzzles per difficulty and no repeated answers (`src/server/puzzles.ts`).
@@ -97,8 +97,12 @@ database. No credentials are hardcoded or simulated.
   These are a **DRAFT starter set pending agreement with Ezana** (contract §4). Replace the files to
   change puzzles; no code changes needed. Each puzzle has `id`, `emojis`, `answer`, `accepted`
   (alternative names) and `hint`.
-- **Answers never reach the browser** until the player has solved the puzzle. `POST /api/game/answer`
-  checks the answer on the server for the logged-in user (`requireUser`).
+- **Answers never reach the browser** until the player has solved the puzzle or chosen to reveal it.
+  `POST /api/game/answer` checks the answer on the server for the logged-in user (`requireUser`).
+- **Reveal answer:** offered after a wrong answer. After a warning, `POST /api/game/reveal` returns the
+  answer and records it in `puzzle_reveals`. The puzzle then earns no points (even if answered correctly
+  later or on a replay) until its category is refreshed, which deletes that category's reveals.
+  Revealing an already solved puzzle keeps its points.
 - **Answer matching** (`src/lib/game/answers.ts`): capitalization, extra spaces, punctuation, and accents
   are ignored; only the listed answer and `accepted` alternatives count. Blank answers are rejected.
 - **Scoring:** 10 points the first time a puzzle is solved. The `puzzle_completions` table's primary key

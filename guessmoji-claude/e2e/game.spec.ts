@@ -338,3 +338,58 @@ test("each category has its own refresh: cancel keeps progress, refresh resets o
   await expect(card("Movies").getByText("1 of 30 solved")).toBeVisible();
   await expect(score(page)).toHaveText("10");
 });
+
+test("after a wrong answer the player can reveal the answer, which earns no points until the category is refreshed", async ({ page }, info) => {
+  await loggedIn(page, info);
+  const easyMovies = level(movies, "easy");
+  await page.goto("/play/movies/easy");
+  await expect(page.getByTestId("emoji-clue")).toHaveText(easyMovies[0].emojis);
+
+  // No reveal before trying; a wrong answer offers it.
+  await expect(page.getByRole("button", { name: /reveal answer/i })).toHaveCount(0);
+  await answer(page, "definitely wrong");
+  await expect(formAlert(page)).toContainText("Not quite");
+  await page.getByRole("button", { name: "👁 Reveal answer" }).click();
+  await expect(page.getByText(/won.t be able to earn points for this puzzle unless you refresh the Movies category/)).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("reveal-confirm.png"), fullPage: false });
+
+  // "Keep trying" closes the warning without revealing.
+  await page.getByRole("button", { name: "Keep trying" }).click();
+  await expect(page.getByTestId("revealed-answer")).toHaveCount(0);
+
+  // Confirm: answer shown, no points, saved across a reload.
+  await page.getByRole("button", { name: "👁 Reveal answer" }).click();
+  await page.getByRole("button", { name: "Reveal answer", exact: true }).click();
+  const revealed = page.getByTestId("revealed-answer");
+  await expect(revealed).toContainText(`The answer is ${easyMovies[0].answer}.`);
+  await expect(revealed).toContainText("No points for this puzzle.");
+  await expect(score(page)).toHaveText("0");
+  await page.reload();
+  await expect(page.getByTestId("emoji-clue")).toHaveText(easyMovies[1].emojis); // opens on the next unplayed puzzle
+  await page.getByRole("button", { name: "← Previous" }).click();
+  await expect(page.getByTestId("revealed-answer")).toContainText(easyMovies[0].answer);
+
+  // A correct answer on a replay still earns nothing.
+  await page.goto("/play/movies/easy");
+  await expect(page.getByText("Puzzle 2 of 10")).toBeVisible(); // puzzle 1 is revealed, so play resumes at 2
+  for (let i = 2; i < 10; i++) await page.getByRole("button", { name: "Skip →" }).click();
+  await page.getByRole("button", { name: "See results →" }).click();
+  await expect(page.getByTestId("revealed-count")).toContainText("1 answer was revealed and earned no points.");
+  await page.getByRole("button", { name: "Replay level" }).click();
+  await answer(page, easyMovies[0].answer);
+  await expect(page.getByRole("status")).toContainText("you revealed this answer earlier, so no points");
+  await expect(score(page)).toHaveText("0");
+
+  // Refreshing Movies makes it worth points again.
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Refresh Movies" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Movies has been refreshed." })).toBeVisible();
+  await page.goto("/play/movies/easy");
+  await expect(page.getByTestId("revealed-answer")).toHaveCount(0);
+  const clue = await page.getByTestId("emoji-clue").textContent();
+  await answer(page, easyMovies.find((p) => p.emojis === clue)!.answer);
+  await expect(page.getByRole("status")).toContainText("Correct! +10 points.");
+  await expect(score(page)).toHaveText("10");
+});

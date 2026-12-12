@@ -5,13 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { isBlankAnswer, MAX_ANSWER_LENGTH } from "@/lib/game/answers";
 import { POINTS_PER_PUZZLE } from "@/lib/game/categories";
-import { checkAnswer } from "@/lib/game/client";
+import { checkAnswer, revealAnswer } from "@/lib/game/client";
 import { Button, ButtonLink } from "./Button";
 import { FormAlert } from "./FormAlert";
 import { TextField } from "./TextField";
 import styles from "./GameBoard.module.css";
 
-export type BoardPuzzle = { id: string; emojis: string; hint: string; solved: boolean; answer?: string };
+/** revealed: the player chose to see the answer, so this puzzle earns no points until its category is refreshed. */
+export type BoardPuzzle = { id: string; emojis: string; hint: string; solved: boolean; revealed: boolean; answer?: string };
+
+/** A puzzle is "done" for this round once it is solved or its answer has been revealed. */
+const isDone = (p: BoardPuzzle) => p.solved || p.revealed;
 
 type Feedback =
   | { tone: "success"; text: string }
@@ -31,13 +35,15 @@ type Props = {
  * Plays one level (one category at one difficulty). The first round picks up
  * saved progress; "Replay level" starts a fresh round with every clue hidden
  * again. Points still come only from the server, which awards each puzzle once.
+ * After a wrong answer the player may reveal the answer, which gives up that
+ * puzzle's points until they refresh the category.
  */
 export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initial }: Props) {
   const router = useRouter();
   const [puzzles, setPuzzles] = useState(initial);
-  const [index, setIndex] = useState(() => Math.max(0, initial.findIndex((p) => !p.solved)));
-  // A level already fully solved opens on its results screen.
-  const [finished, setFinished] = useState(() => initial.length > 0 && initial.every((p) => p.solved));
+  const [index, setIndex] = useState(() => Math.max(0, initial.findIndex((p) => !isDone(p))));
+  // A level with nothing left to play opens on its results screen.
+  const [finished, setFinished] = useState(() => initial.length > 0 && initial.every(isDone));
   const [roundPoints, setRoundPoints] = useState(0);
   const [round, setRound] = useState(1);
   const [answer, setAnswer] = useState("");
@@ -45,13 +51,20 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [hintOpen, setHintOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Reveal is offered only after a wrong answer to the puzzle on screen, and asks for confirmation.
+  const [missed, setMissed] = useState(false);
+  const [confirmingReveal, setConfirmingReveal] = useState(false);
+  const [revealing, setRevealing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const revealButtonRef = useRef<HTMLButtonElement>(null);
   const hintId = useId();
 
   const puzzle = puzzles[index];
   const solvedCount = puzzles.filter((p) => p.solved).length;
+  const revealedCount = puzzles.filter((p) => p.revealed).length;
   const allSolved = puzzles.length > 0 && solvedCount === puzzles.length;
   const isLast = index === puzzles.length - 1;
 
@@ -61,6 +74,8 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
     setFieldError(undefined);
     setFeedback(null);
     setHintOpen(false);
+    setMissed(false);
+    setConfirmingReveal(false);
   }
 
   function finish() {
@@ -68,9 +83,12 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
     setFinished(true);
   }
 
-  /** New round: every clue unsolved again, round score back to zero. Saved progress is untouched. */
+  /**
+   * New round: every clue hidden again, round score back to zero. Saved progress is untouched,
+   * and revealed puzzles still earn no points (the server remembers the reveal).
+   */
   function replay() {
-    setPuzzles((prev) => prev.map(({ answer: _answer, ...p }) => ({ ...p, solved: false })));
+    setPuzzles((prev) => prev.map(({ answer: _answer, ...p }) => ({ ...p, solved: false, revealed: false })));
     setRoundPoints(0);
     setFinished(false);
     setRound((r) => r + 1);
@@ -79,13 +97,39 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
 
   // Put the cursor in the answer box whenever a new unsolved puzzle is shown.
   useEffect(() => {
-    if (puzzle && !puzzle.solved && !finished) inputRef.current?.focus({ preventScroll: true });
+    if (puzzle && !isDone(puzzle) && !finished) inputRef.current?.focus({ preventScroll: true });
   }, [index, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Move focus to the results heading so screen readers announce the final score.
   useEffect(() => {
     if (finished) resultsRef.current?.focus({ preventScroll: true });
   }, [finished]);
+
+  // Keyboard and screen-reader users land on the confirmation's main button when it opens.
+  useEffect(() => {
+    if (confirmingReveal) confirmRef.current?.focus();
+  }, [confirmingReveal]);
+
+  function markPuzzle(id: string, change: Partial<BoardPuzzle>) {
+    setPuzzles((prev) => prev.map((p) => (p.id === id ? { ...p, ...change } : p)));
+  }
+
+  async function onReveal() {
+    if (revealing || !puzzle) return;
+    setRevealing(true);
+    const res = await revealAnswer(puzzle.id);
+    setRevealing(false);
+    if (!res.ok) {
+      setFeedback({ tone: "error", text: res.message, loginLink: res.status === 401 });
+      return;
+    }
+    // Already solved earlier (e.g. during a replay): the points stay and nothing is locked.
+    markPuzzle(puzzle.id, res.solved ? { solved: true, answer: res.answer } : { revealed: true, answer: res.answer });
+    setConfirmingReveal(false);
+    setMissed(false);
+    setFeedback(null);
+    requestAnimationFrame(() => nextRef.current?.focus());
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -107,11 +151,25 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
     }
     if (res.result === "incorrect") {
       setFeedback({ tone: "error", text: "Not quite — try again. No points awarded." });
+      setMissed(true);
       inputRef.current?.select();
       return;
     }
+    if (res.result === "revealed") {
+      markPuzzle(puzzle.id, { revealed: true, answer: res.answer });
+      setMissed(false);
+      setConfirmingReveal(false);
+      setFeedback({
+        tone: "success",
+        text: `Correct, but you revealed this answer earlier, so no points. The answer is ${res.answer}.`,
+      });
+      requestAnimationFrame(() => nextRef.current?.focus());
+      return;
+    }
 
-    setPuzzles((prev) => prev.map((p) => (p.id === puzzle.id ? { ...p, solved: true, answer: res.answer } : p)));
+    markPuzzle(puzzle.id, { solved: true, answer: res.answer });
+    setMissed(false);
+    setConfirmingReveal(false);
     setRoundPoints((pts) => pts + res.pointsAwarded);
     setFeedback({
       tone: "success",
@@ -153,6 +211,13 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
               Points are only awarded the first time you solve each puzzle.
             </p>
           )}
+          {revealedCount > 0 && (
+            <p className={styles.resultsNote} data-testid="revealed-count">
+              {revealedCount} {revealedCount === 1 ? "answer was" : "answers were"} revealed and earned no points.
+              Refresh {categoryName} on the categories screen to play {revealedCount === 1 ? "it" : "them"} for points
+              again.
+            </p>
+          )}
           <div className={styles.resultsActions}>
             <Button onClick={replay}>Replay level</Button>
             <ButtonLink href={levelsHref} variant="secondary">
@@ -192,6 +257,15 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
           <p className={styles.solved}>
             <span className={styles.badge}>✓ Solved</span> The answer is <strong>{puzzle.answer}</strong>.
           </p>
+        ) : puzzle.revealed ? (
+          <div className={styles.revealed} data-testid="revealed-answer">
+            <p className={styles.solved}>
+              <span className={styles.revealedBadge}>👁 Revealed</span> The answer is <strong>{puzzle.answer}</strong>.
+            </p>
+            <p className={styles.revealedNote}>
+              No points for this puzzle. Refresh {categoryName} on the categories screen to play it for points again.
+            </p>
+          </div>
         ) : (
           <form className={styles.form} onSubmit={onSubmit} noValidate aria-label="Submit your answer">
             <TextField
@@ -227,6 +301,43 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
           </FormAlert>
         )}
 
+        {missed && !isDone(puzzle) && !confirmingReveal && (
+          <div className={styles.revealBox}>
+            <button
+              ref={revealButtonRef}
+              type="button"
+              className={styles.revealToggle}
+              onClick={() => setConfirmingReveal(true)}
+            >
+              👁 Reveal answer
+            </button>
+          </div>
+        )}
+
+        {confirmingReveal && !isDone(puzzle) && (
+          <div className={styles.revealConfirm} role="group" aria-labelledby="reveal-warning">
+            <p id="reveal-warning" className={styles.revealWarning}>
+              Reveal the answer? You won&apos;t be able to earn points for this puzzle unless you refresh the{" "}
+              {categoryName} category.
+            </p>
+            <div className={styles.revealActions}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setConfirmingReveal(false);
+                  requestAnimationFrame(() => inputRef.current?.focus());
+                }}
+                disabled={revealing}
+              >
+                Keep trying
+              </Button>
+              <Button ref={confirmRef} onClick={onReveal} loading={revealing} loadingText="Revealing…">
+                Reveal answer
+              </Button>
+            </div>
+          </div>
+        )}
+
         <div className={styles.hintBox}>
           <button
             type="button"
@@ -249,10 +360,10 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
         </Button>
         <Button
           ref={nextRef}
-          variant={puzzle.solved ? "primary" : "secondary"}
+          variant={isDone(puzzle) ? "primary" : "secondary"}
           onClick={() => (showResultsNext ? finish() : goTo(index + 1))}
         >
-          {showResultsNext ? "See results →" : puzzle.solved ? "Next puzzle →" : "Skip →"}
+          {showResultsNext ? "See results →" : isDone(puzzle) ? "Next puzzle →" : "Skip →"}
         </Button>
       </nav>
       <p className={styles.points}>Each new puzzle you solve earns {POINTS_PER_PUZZLE} points.</p>
