@@ -17,6 +17,9 @@ export type BoardPuzzle = { id: string; emojis: string; hint: string; solved: bo
 /** A puzzle is "done" for this round once it is solved or its answer has been revealed. */
 const isDone = (p: BoardPuzzle) => p.solved || p.revealed;
 
+/** The player's last submitted answer to a puzzle in this round, kept for the review screen. */
+type Guess = { text: string; correct: boolean };
+
 type Feedback =
   | { tone: "success"; text: string }
   | { tone: "error"; text: string; loginLink?: boolean }
@@ -46,6 +49,8 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
   const [finished, setFinished] = useState(() => initial.length > 0 && initial.every(isDone));
   const [roundPoints, setRoundPoints] = useState(0);
   const [round, setRound] = useState(1);
+  const [reviewing, setReviewing] = useState(false);
+  const [guesses, setGuesses] = useState<Record<string, Guess>>({});
   const [answer, setAnswer] = useState("");
   const [fieldError, setFieldError] = useState<string>();
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -58,6 +63,7 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
+  const reviewRef = useRef<HTMLHeadingElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const revealButtonRef = useRef<HTMLButtonElement>(null);
   const hintId = useId();
@@ -80,7 +86,16 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
 
   function finish() {
     goTo(index);
+    setReviewing(false);
     setFinished(true);
+  }
+
+  /** From the review screen, go back into the game at one puzzle (e.g. to try a skipped one). */
+  function openPuzzle(i: number) {
+    setReviewing(false);
+    setFinished(false);
+    goTo(i);
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }
 
   /**
@@ -90,6 +105,8 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
   function replay() {
     setPuzzles((prev) => prev.map(({ answer: _answer, ...p }) => ({ ...p, solved: false, revealed: false })));
     setRoundPoints(0);
+    setGuesses({});
+    setReviewing(false);
     setFinished(false);
     setRound((r) => r + 1);
     goTo(0);
@@ -100,10 +117,11 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
     if (puzzle && !isDone(puzzle) && !finished) inputRef.current?.focus({ preventScroll: true });
   }, [index, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Move focus to the results heading so screen readers announce the final score.
+  // Move focus to the results or review heading so screen readers announce it.
   useEffect(() => {
-    if (finished) resultsRef.current?.focus({ preventScroll: true });
-  }, [finished]);
+    if (!finished) return;
+    (reviewing ? reviewRef : resultsRef).current?.focus({ preventScroll: true });
+  }, [finished, reviewing]);
 
   // Keyboard and screen-reader users land on the confirmation's main button when it opens.
   useEffect(() => {
@@ -144,6 +162,10 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
     setSubmitting(true);
     const res = await checkAnswer(puzzle.id, answer);
     setSubmitting(false);
+    if (res.ok) {
+      const guess = { text: answer.trim(), correct: res.result !== "incorrect" };
+      setGuesses((g) => ({ ...g, [puzzle.id]: guess }));
+    }
 
     if (!res.ok) {
       setFeedback({ tone: "error", text: res.message, loginLink: res.status === 401 });
@@ -188,6 +210,68 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
 
   const boardLabel = `${categoryName} – ${levelName} puzzles`;
 
+  if (finished && reviewing) {
+    return (
+      <section className={styles.board} aria-label={boardLabel}>
+        <div className={styles.review}>
+          <h2 ref={reviewRef} tabIndex={-1} className={styles.resultsTitle}>
+            Review your answers
+          </h2>
+          <p className={styles.resultsLevel}>
+            {categoryName} · {levelName} · {solvedCount} / {puzzles.length} correct
+          </p>
+          <ol className={styles.reviewList} aria-label="Your answers">
+            {puzzles.map((p, i) => {
+              const guess = guesses[p.id];
+              const status = p.solved ? "Solved" : p.revealed ? "Revealed" : guess ? "Not solved" : "Skipped";
+              return (
+                <li key={p.id} className={styles.reviewItem} data-testid="review-item">
+                  <div className={styles.reviewHead}>
+                    <span className={styles.reviewNumber}>Puzzle {i + 1}</span>
+                    <span
+                      className={
+                        p.solved ? styles.badge : p.revealed ? styles.revealedBadge : styles.unsolvedBadge
+                      }
+                    >
+                      {p.solved ? "✓ " : p.revealed ? "👁 " : ""}
+                      {status}
+                    </span>
+                  </div>
+                  <p className={styles.reviewEmojis} aria-label={`Emoji clue: ${p.emojis}`}>
+                    {p.emojis}
+                  </p>
+                  {guess && (
+                    <p className={styles.reviewLine}>
+                      Your answer: <strong>{guess.text}</strong>{" "}
+                      <span className={guess.correct ? styles.guessRight : styles.guessWrong}>
+                        {guess.correct ? "✓ correct" : "✗ incorrect"}
+                      </span>
+                    </p>
+                  )}
+                  {isDone(p) ? (
+                    <p className={styles.reviewLine}>
+                      Correct answer: <strong>{p.answer}</strong>
+                    </p>
+                  ) : (
+                    <div className={styles.reviewActions}>
+                      <p className={styles.reviewHidden}>The answer stays hidden until you solve or reveal it.</p>
+                      <Button variant="secondary" onClick={() => openPuzzle(i)}>
+                        Try puzzle {i + 1}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <div className={styles.resultsActions}>
+            <Button onClick={() => setReviewing(false)}>← Back to results</Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (finished) {
     const unearned = solvedCount * POINTS_PER_PUZZLE - roundPoints;
     return (
@@ -219,7 +303,10 @@ export function GameBoard({ categoryName, levelName, levelsHref, puzzles: initia
             </p>
           )}
           <div className={styles.resultsActions}>
-            <Button onClick={replay}>Replay level</Button>
+            <Button onClick={() => setReviewing(true)}>Review answers</Button>
+            <Button variant="secondary" onClick={replay}>
+              Replay level
+            </Button>
             <ButtonLink href={levelsHref} variant="secondary">
               Choose difficulty
             </ButtonLink>

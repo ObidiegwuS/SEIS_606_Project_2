@@ -94,7 +94,8 @@ These rules apply to registration, email verification, and login in both version
 - Users type their answers into a text field.
 - The application indicates whether an answer is correct or incorrect.
 - Players can use text hints when a puzzle is unclear.
-- After the last puzzle in a level, the game shows a final score for that round (puzzles solved out of 10 and points earned) with options to replay the level, choose another difficulty, or return to category selection.
+- After the last puzzle in a level, the game shows a final score for that round (puzzles solved out of 10 and points earned) with options to review answers, replay the level, choose another difficulty, or return to category selection.
+- The review lists all 10 puzzles of the level with their emoji clues, whether each was solved, revealed, answered incorrectly, or skipped, the player's last answer from that round, and the correct answer for solved and revealed puzzles only. From the review, players can go back to any puzzle they haven't solved.
 
 ### Scoring and Progress
 
@@ -195,6 +196,7 @@ These checks cover the difficulty levels. They support AT-05 to AT-12 and are **
 | Each category and difficulty contains exactly 10 puzzles, with no puzzle repeated | AT-05, AT-06 |
 | Selecting a difficulty loads that level's puzzles, and the game screen shows the category and difficulty | AT-05, AT-06 |
 | The final score appears after the last puzzle in a level | Emoji Guessing Game |
+| The review lists every puzzle in the level and never shows the answer to an unsolved, unrevealed puzzle | Emoji Guessing Game, Game Rule 11 |
 | Replaying a level hides the clues again and awards no duplicate points | AT-11, Game Rule 12 |
 | Progress for each difficulty level is saved | AT-12 |
 | Refreshing a category resets its points and progress at all three levels | Scoring and Progress |
@@ -287,6 +289,6 @@ We also clarified that each of us will review our own AI-generated application a
 | 0.4 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules 19–21 for protected screens, server-side session checks, and logout. Described the category selection screen and separate puzzle collections. Extended answer matching to ignore punctuation and accents, and added game rules 9–11 (10 points per puzzle, free hints, answers hidden until solved). Added the proposed draft puzzle dataset and a supporting authentication test checklist that is not scored separately. No acceptance tests or evaluation weights changed. |
 | 0.5 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each per category, chosen after the category. Added the end-of-level final score with replay, game rule 12 (replays award no duplicate points), and a `difficulty` field in the puzzle dataset, which grows to 30 puzzles per category (the original 10 become Easy). Reworded AT-05 and AT-06 to include choosing a difficulty and added a supporting difficulty level checklist that is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 | 0.6 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added a refresh button for each category, with a confirmation message, that resets that category's points, solved puzzles, and completion status at all three difficulty levels and reshuffles its puzzles, without affecting the other category. Amended game rule 7 so a refreshed category's puzzles can earn points again. Added the refresh checks to the supporting difficulty level checklist and the stored puzzle order to the data requirements. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
-| 0.7 | December 12, 2026 | Uchenna Obidiegwu (draft for team review) | Added a "Reveal answer" option that appears after an incorrect answer. After a confirmation warning, it shows the answer, and the puzzle earns no points for that player until they refresh its category. Added game rule 13, amended rules 7 and 11, and added reveal checks to the supporting difficulty level checklist and revealed answers to the data requirements. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
+| 0.7 | December 12, 2026 | Uchenna Obidiegwu (draft for team review) | Added a "Reveal answer" option that appears after an incorrect answer. After a confirmation warning, it shows the answer, and the puzzle earns no points for that player until they refresh its category. Added game rule 13, amended rules 7 and 11, and added reveal checks to the supporting difficulty level checklist and revealed answers to the data requirements. Added a "Review answers" screen after a level that lists each puzzle's result, the player's answers from that round, and the correct answers for solved or revealed puzzles, with a way back to any unsolved puzzle. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 
 We will review these proposed revisions together before finalizing the specification.

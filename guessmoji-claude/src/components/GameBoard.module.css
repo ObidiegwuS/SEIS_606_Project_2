@@ -143,3 +143,44 @@
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: 0.75rem;
 }
+
+/* Review screen after a level */
+.review {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.reviewList { margin: 0.25rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.75rem; text-align: left; }
+.reviewItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint);
+}
+.reviewHead { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.reviewNumber { font-weight: 700; color: var(--text-muted); }
+.reviewEmojis { margin: 0; font-size: 2rem; line-height: 1.2; letter-spacing: 0.08em; overflow-wrap: anywhere; }
+.reviewLine { margin: 0; overflow-wrap: anywhere; }
+.reviewHidden { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+.reviewActions { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.unsolvedBadge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.guessRight { color: var(--success-text); font-weight: 700; }
+.guessWrong { color: var(--danger-text); font-weight: 700; }

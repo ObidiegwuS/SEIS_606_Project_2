@@ -393,3 +393,38 @@ test("after a wrong answer the player can reveal the answer, which earns no poin
   await expect(page.getByRole("status")).toContainText("Correct! +10 points.");
   await expect(score(page)).toHaveText("10");
 });
+
+test("after finishing a level the player can review their answers and go back to an unsolved puzzle", async ({ page }, info) => {
+  await loggedIn(page, info);
+  const easyCountries = level(countries, "easy");
+  await page.goto("/play/countries/easy");
+
+  await answer(page, easyCountries[0].answer.toUpperCase());
+  await expect(page.getByRole("status")).toContainText("Correct!");
+  await page.getByRole("button", { name: "Next puzzle →" }).click();
+  await answer(page, "Atlantis");
+  await expect(formAlert(page)).toContainText("Not quite");
+  for (let i = 2; i < 10; i++) await page.getByRole("button", { name: "Skip →" }).click();
+  await page.getByRole("button", { name: "See results →" }).click();
+  await expect(page.getByTestId("final-score")).toContainText("1 / 10");
+
+  await page.getByRole("button", { name: "Review answers" }).click();
+  await expect(page.getByRole("heading", { name: "Review your answers" })).toBeFocused();
+  const items = page.getByTestId("review-item");
+  await expect(items).toHaveCount(10);
+  await expect(items.nth(0)).toContainText("✓ Solved");
+  await expect(items.nth(0)).toContainText(`Correct answer: ${easyCountries[0].answer}`);
+  await expect(items.nth(1)).toContainText("Your answer: Atlantis ✗ incorrect");
+  await expect(items.nth(1)).not.toContainText(easyCountries[1].answer); // unsolved answers stay hidden
+  await expect(items.nth(2)).toContainText("Skipped");
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: info.outputPath("review.png"), fullPage: true });
+
+  // Jump back to the missed puzzle and solve it.
+  await items.nth(1).getByRole("button", { name: "Try puzzle 2" }).click();
+  await expect(page.getByText("Puzzle 2 of 10")).toBeVisible();
+  await expect(page.getByLabel("Your answer", { exact: true })).toBeFocused();
+  await answer(page, easyCountries[1].answer);
+  await expect(page.getByRole("status")).toContainText("Correct!");
+  await expect(score(page)).toHaveText("20");
+});

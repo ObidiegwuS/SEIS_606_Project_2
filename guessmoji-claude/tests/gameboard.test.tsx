@@ -245,4 +245,85 @@ describe("GameBoard", () => {
       expect(screen.queryByTestId("revealed-answer")).not.toBeInTheDocument();
     });
   });
+
+  describe("Review answers", () => {
+    it("lists every puzzle with the player's answers, and hides answers to unsolved puzzles", async () => {
+      vi.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(json({ result: "incorrect", pointsAwarded: 0, score: 0 }))
+        .mockResolvedValueOnce(json({ result: "correct", pointsAwarded: 10, answer: "The Lion King", score: 10 }))
+        .mockResolvedValueOnce(json({ result: "incorrect", pointsAwarded: 0, score: 10 }));
+      const three = [...puzzles, { id: "movie-003", emojis: "🕷️🧑", hint: "A web-slinger.", solved: false, revealed: false }];
+      render(<GameBoard {...level} puzzles={three} />);
+      await answerWrong();
+      await userEvent.clear(screen.getByLabelText("Your answer"));
+      await userEvent.type(screen.getByLabelText("Your answer"), "lion king");
+      await userEvent.click(screen.getByRole("button", { name: "Submit Answer" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Next puzzle →" }));
+      await userEvent.type(screen.getByLabelText("Your answer"), "Bambi");
+      await userEvent.click(screen.getByRole("button", { name: "Submit Answer" }));
+      await screen.findByRole("alert");
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await userEvent.click(screen.getByRole("button", { name: "See results →" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Review your answers" })).toHaveFocus());
+      expect(screen.getByText("Movies · Easy · 1 / 3 correct")).toBeInTheDocument();
+
+      const [first, second, third] = screen.getAllByTestId("review-item");
+      expect(first).toHaveTextContent("Puzzle 1✓ Solved");
+      expect(first).toHaveTextContent("Your answer: lion king ✓ correct");
+      expect(first).toHaveTextContent("Correct answer: The Lion King");
+      expect(second).toHaveTextContent("Not solved");
+      expect(second).toHaveTextContent("Your answer: Bambi ✗ incorrect");
+      expect(second).toHaveTextContent("The answer stays hidden until you solve or reveal it.");
+      expect(second).not.toHaveTextContent("Correct answer");
+      expect(third).toHaveTextContent("Skipped");
+      expect(third).not.toHaveTextContent("Your answer");
+
+      await userEvent.click(screen.getByRole("button", { name: "← Back to results" }));
+      expect(screen.getByTestId("final-score")).toHaveTextContent("1 / 3");
+    });
+
+    it("shows revealed answers and saved answers when a finished level is reopened", async () => {
+      render(
+        <GameBoard
+          {...level}
+          puzzles={[
+            { ...puzzles[0], solved: true, answer: "The Lion King" },
+            { ...puzzles[1], revealed: true, answer: "Titanic" },
+          ]}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
+      const [first, second] = screen.getAllByTestId("review-item");
+      expect(first).toHaveTextContent("Correct answer: The Lion King");
+      expect(first).not.toHaveTextContent("Your answer"); // typed answers aren't kept between visits
+      expect(second).toHaveTextContent("👁 Revealed");
+      expect(second).toHaveTextContent("Correct answer: Titanic");
+    });
+
+    it("can jump back into the game at an unsolved puzzle", async () => {
+      render(<GameBoard {...level} puzzles={[{ ...puzzles[0], solved: true, answer: "The Lion King" }, puzzles[1]]} />);
+      await userEvent.click(screen.getByRole("button", { name: "See results →" }));
+      await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
+      await userEvent.click(screen.getByRole("button", { name: "Try puzzle 2" }));
+
+      expect(screen.getByText("Puzzle 2 of 2")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText("Your answer")).toHaveFocus());
+    });
+
+    it("starts a replay with an empty review", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ result: "incorrect", pointsAwarded: 0, score: 0 }));
+      render(<GameBoard {...level} puzzles={puzzles} />);
+      await answerWrong();
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await userEvent.click(screen.getByRole("button", { name: "See results →" }));
+      await userEvent.click(screen.getByRole("button", { name: "Replay level" }));
+      await userEvent.click(screen.getByRole("button", { name: "Skip →" }));
+      await userEvent.click(screen.getByRole("button", { name: "See results →" }));
+      await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
+      expect(screen.queryByText(/Your answer:/)).not.toBeInTheDocument();
+      expect(screen.getAllByText("Skipped")).toHaveLength(2);
+    });
+  });
 });
