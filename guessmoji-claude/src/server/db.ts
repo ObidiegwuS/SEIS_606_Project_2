@@ -54,6 +54,16 @@ const SCHEMA = `
     PRIMARY KEY (user_id, puzzle_id)
   );
 
+  -- One row per puzzle whose answer a player chose to reveal. A revealed puzzle can no longer
+  -- earn points; refreshing its category deletes the row (see resetCategory).
+  CREATE TABLE IF NOT EXISTS puzzle_reveals (
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    puzzle_id   TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    revealed_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, puzzle_id)
+  );
+
   -- Per-player, per-category state that survives a category refresh. The shuffle seed sets the
   -- puzzle order inside each difficulty level; no row means the original order (never refreshed).
   CREATE TABLE IF NOT EXISTS category_state (

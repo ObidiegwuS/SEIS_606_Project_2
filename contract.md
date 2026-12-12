@@ -4,8 +4,8 @@
 **Project:** Project 2  
 **Team Members:** Ezana Asfaw and Uchenna Obidiegwu  
 **Project Approach:** Platform Bake-off  
-**Version:** 0.6 – Proposed Update (pending team review; builds on v0.3, v0.4, and v0.5, also pending)  
-**Date:** December 3, 2026
+**Version:** 0.7 – Proposed Update (pending team review; builds on v0.3 to v0.6, also pending)  
+**Date:** December 12, 2026
 
 ## 1. Project Overview
 
@@ -48,8 +48,9 @@ Both versions must follow the same specification.
 | F9 | Registration enforces the shared password requirements, and only accounts with a verified email address can log in. |
 | F10 | Accounts are locked for 24 hours after 3 failed login attempts, and users can reset a forgotten password by email. |
 | F11 | Category selection and game screens are available only to logged-in, verified users, checked on the server. Logging out ends the session on the server. |
-| F12 | Each category offers Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each. Players choose a difficulty before playing, see the selected category and difficulty during the game, and see a final score at the end of a level with options to replay it or return to selection. Replays award no duplicate points. |
+| F12 | Each category offers Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each. Players choose a difficulty before playing, see the selected category and difficulty during the game, and see a final score at the end of a level with options to review their answers, replay it, or return to selection. Replays award no duplicate points. |
 | F13 | Each category has its own refresh button. After confirmation, it resets that category's points and progress at all three difficulty levels and reshuffles its puzzles, without affecting the other category. |
+| F14 | After an incorrect answer, players can reveal the puzzle's answer after a confirmation warning. A revealed puzzle earns no points for that player until they refresh its category. |
 
 Both applications must also follow the account rules, answer-validation rules, and data requirements described in `spec.md`.
 
@@ -247,3 +248,4 @@ We will use GitHub pull requests to preserve a reviewable history of changes.
 | 0.4 | November 23, 2026 | Uchenna (draft for team review) | Expanded F2 to cover the category selection screen and separate puzzle collections, and added F11 for protected screens and logout. Added the proposed draft puzzle dataset and shared scoring rules to the fairness rules. Clarified that the supporting authentication test checklist is not scored separately. No acceptance tests or evaluation weights changed. Requires Ezana's approval. |
 | 0.5 | December 3, 2026 | Uchenna (draft for team review) | Added F12 for Easy, Medium, and Hard difficulty levels (10 unique puzzles each per category), the end-of-level final score, and replay without duplicate points. Expanded the proposed shared dataset to 30 puzzles per category. Reworded AT-05 and AT-06 to include choosing a difficulty. Noted the new supporting difficulty level checklist, which is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 | 0.6 | December 3, 2026 | Uchenna (draft for team review) | Added F13 for a per-category refresh that resets that category's points and progress at all difficulty levels and reshuffles its puzzles. Amended the duplicate-points rule in `spec.md` (rule 7) so a refreshed category can earn points again. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
+| 0.7 | December 12, 2026 | Uchenna (draft for team review) | Added F14: after an incorrect answer, players can reveal a puzzle's answer (with a confirmation warning), and a revealed puzzle earns no points until its category is refreshed. Amended game rules 7 and 11 and added rule 13 in `spec.md`. Amended F12 to add a "Review answers" screen after a level, which shows correct answers only for solved or revealed puzzles. Because core game rules must match in both builds (section 4), Ezana's build needs the same option once this is approved. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
