@@ -33,6 +33,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "That puzzle doesn't exist." }, { status: 404, headers: noStore });
     case "incorrect":
       return NextResponse.json({ result: "incorrect", pointsAwarded: 0, score: outcome.score }, { headers: noStore });
+    case "revealed":
+      return NextResponse.json(
+        { result: "revealed", pointsAwarded: 0, answer: outcome.answer, score: outcome.score },
+        { headers: noStore },
+      );
     case "correct":
       return NextResponse.json(
         {

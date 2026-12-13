@@ -3,8 +3,8 @@
 **Course:** SEIS 606 – Vibe Coding  
 **Project:** Project 2  
 **Team Members:** Ezana Asfaw and Uchenna Obidiegwu  
-**Version:** 0.6 – Proposed Update (pending team review; builds on v0.3, v0.4, and v0.5, also pending)  
-**Date:** December 3, 2026
+**Version:** 0.7 – Proposed Update (pending team review; builds on v0.3 to v0.6, also pending)  
+**Date:** December 12, 2026
 
 ## 1. Project Overview
 
@@ -94,7 +94,8 @@ These rules apply to registration, email verification, and login in both version
 - Users type their answers into a text field.
 - The application indicates whether an answer is correct or incorrect.
 - Players can use text hints when a puzzle is unclear.
-- After the last puzzle in a level, the game shows a final score for that round (puzzles solved out of 10 and points earned) with options to replay the level, choose another difficulty, or return to category selection.
+- After the last puzzle in a level, the game shows a final score for that round (puzzles solved out of 10 and points earned) with options to review answers, replay the level, choose another difficulty, or return to category selection.
+- The review lists all 10 puzzles of the level with their emoji clues, whether each was solved, revealed, answered incorrectly, or skipped, the player's last answer from that round, and the correct answer for solved and revealed puzzles only. From the review, players can go back to any puzzle they haven't solved.
 
 ### Scoring and Progress
 
@@ -103,6 +104,7 @@ These rules apply to registration, email verification, and login in both version
 - Scores and progress are saved between sessions.
 - Users can view their own progress.
 - Each category on the category selection screen has its own refresh button (a circular-arrow icon). After the user confirms with the message "Are you sure you want to refresh this category? All questions, points, and progress for this category will be reset.", the category is reset at all three difficulty levels as if the user had never played it: its points, solved puzzles, and completion status are cleared, and its puzzles are reshuffled into a new order (still exactly 10 per level). Choosing Cancel changes nothing. Refreshing one category never changes another category's puzzles, points, or progress.
+- After an incorrect answer, players can choose to reveal a puzzle's answer. They are warned first that they won't be able to earn points for that puzzle unless they refresh its category. A revealed puzzle earns no points, even if it is answered correctly later or on a replay, until its category is refreshed. Revealing an answer to a puzzle the player already solved keeps the points they earned.
 
 ## 4. Game Rules and Edge Cases
 
@@ -114,12 +116,13 @@ We will use consistent rules in both versions.
 4. Common alternative names and spellings will be accepted when listed as valid answers.
 5. Blank answers will not be submitted.
 6. Incorrect answers will display a message without awarding points.
-7. Players cannot receive duplicate points for a completed puzzle. A category refresh erases that category's completed puzzles, so after a refresh each puzzle in it can earn points once more.
+7. Players cannot receive duplicate points for a completed puzzle. A category refresh erases that category's completed puzzles and revealed answers, so after a refresh each puzzle in it can earn points once more.
 8. Each puzzle will have a text hint to help players understand unclear emojis.
 9. Solving a puzzle for the first time earns 10 points.
 10. Using a hint does not reduce the points earned.
-11. A puzzle's answer is not shown to the player until they solve it. Answers are checked on the server.
+11. A puzzle's answer is not shown to the player until they solve it or choose to reveal it (rule 13). Answers are checked on the server.
 12. Replaying a level starts a fresh round with every clue hidden again. Correct answers count toward that round's score, but points are only added to the player's saved total the first time each puzzle is solved (rule 7).
+13. After an incorrect answer, a "Reveal answer" option appears. After the player confirms, the answer is shown and the puzzle can no longer earn points for that player until they refresh its category. A revealed puzzle does not count as solved. Revealing never removes points already earned.
 
 We will use a shared list of puzzles and accepted answers so that both applications are evaluated fairly.
 
@@ -193,12 +196,17 @@ These checks cover the difficulty levels. They support AT-05 to AT-12 and are **
 | Each category and difficulty contains exactly 10 puzzles, with no puzzle repeated | AT-05, AT-06 |
 | Selecting a difficulty loads that level's puzzles, and the game screen shows the category and difficulty | AT-05, AT-06 |
 | The final score appears after the last puzzle in a level | Emoji Guessing Game |
+| The review lists every puzzle in the level and never shows the answer to an unsolved, unrevealed puzzle | Emoji Guessing Game, Game Rule 11 |
 | Replaying a level hides the clues again and awards no duplicate points | AT-11, Game Rule 12 |
 | Progress for each difficulty level is saved | AT-12 |
 | Refreshing a category resets its points and progress at all three levels | Scoring and Progress |
 | Refreshing one category leaves the other category unchanged | Scoring and Progress, AT-13 |
 | Cancelling a refresh keeps all progress | Scoring and Progress |
 | After a refresh, every level still has exactly 10 puzzles, in a new order | Scoring and Progress |
+| "Reveal answer" appears only after an incorrect answer and asks for confirmation | Game Rule 13 |
+| A revealed answer earns no points, even when answered correctly later or on a replay | AT-11, Game Rules 7 and 13 |
+| Refreshing a category lets its revealed puzzles earn points again | Game Rules 7 and 13 |
+| Revealing an answer never shows answers to other puzzles or affects other players | Game Rule 11, AT-13 |
 
 ## 6. Data Requirements
 
@@ -213,6 +221,7 @@ Our application will need to store:
 - Scores.
 - Completed puzzles and player progress, recorded so that each puzzle can award points to a player only once (until the player refreshes that category).
 - Each player's puzzle order for a category after a refresh.
+- Puzzles whose answer each player chose to reveal, until that category is refreshed.
 
 We will store user progress persistently rather than only in the browser.
 
@@ -280,5 +289,6 @@ We also clarified that each of us will review our own AI-generated application a
 | 0.4 | November 23, 2026 | Uchenna Obidiegwu (draft for team review) | Added Account Rules 19–21 for protected screens, server-side session checks, and logout. Described the category selection screen and separate puzzle collections. Extended answer matching to ignore punctuation and accents, and added game rules 9–11 (10 points per puzzle, free hints, answers hidden until solved). Added the proposed draft puzzle dataset and a supporting authentication test checklist that is not scored separately. No acceptance tests or evaluation weights changed. |
 | 0.5 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added Easy, Medium, and Hard difficulty levels with exactly 10 unique puzzles each per category, chosen after the category. Added the end-of-level final score with replay, game rule 12 (replays award no duplicate points), and a `difficulty` field in the puzzle dataset, which grows to 30 puzzles per category (the original 10 become Easy). Reworded AT-05 and AT-06 to include choosing a difficulty and added a supporting difficulty level checklist that is not scored separately. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 | 0.6 | December 3, 2026 | Uchenna Obidiegwu (draft for team review) | Added a refresh button for each category, with a confirmation message, that resets that category's points, solved puzzles, and completion status at all three difficulty levels and reshuffles its puzzles, without affecting the other category. Amended game rule 7 so a refreshed category's puzzles can earn points again. Added the refresh checks to the supporting difficulty level checklist and the stored puzzle order to the data requirements. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
+| 0.7 | December 12, 2026 | Uchenna Obidiegwu (draft for team review) | Added a "Reveal answer" option that appears after an incorrect answer. After a confirmation warning, it shows the answer, and the puzzle earns no points for that player until they refresh its category. Added game rule 13, amended rules 7 and 11, and added reveal checks to the supporting difficulty level checklist and revealed answers to the data requirements. Added a "Review answers" screen after a level that lists each puzzle's result, the player's answers from that round, and the correct answers for solved or revealed puzzles, with a way back to any unsolved puzzle. The number of acceptance tests and the evaluation weights are unchanged. Requires Ezana's approval. |
 
 We will review these proposed revisions together before finalizing the specification.
