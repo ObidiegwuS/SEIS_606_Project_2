@@ -21,13 +21,15 @@ All runs of the CI workflow in this repository, newest first. Links open the run
 
 | Date | Branch / event | Commit | Result | Run |
 |---|---|---|---|---|
+| Dec 13, 2026 | `main`, push (merge of PR #6 "Reveal answer, Review answers, and project logs") | `eca3b07` | ✅ Passed (both jobs) | [49148544348](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/49148544348) |
+| Dec 13, 2026 | `uchenna-guessmoji-bulid`, [pull request #6](https://github.com/ObidiegwuS/SEIS_606_Project_2/pull/6) (first CI run on the reveal and review features) | `f976441` | ✅ Passed (both jobs) | [49148286177](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/49148286177) |
 | Dec 4, 2026 | `main`, push (merge of PR #5 "Peer Review Stage") | `b89673e` | ✅ Passed (both jobs) | [47380056606](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/47380056606) |
 | Dec 4, 2026 | `uchenna-guessmoji-bulid`, pull request #5 | `13f23e3` | ✅ Passed | [47373548624](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/47373548624) |
 | Dec 3, 2026 | `main`, push (merge of PR #4) | `f6309d3` | ✅ Passed | [47014913603](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/47014913603) |
 | Dec 3, 2026 | `uchenna-guessmoji-bulid`, pull request #4 | `b8e4a4a` | ✅ Passed after the fix | [47006712288](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/47006712288) |
 | Dec 3, 2026 | `uchenna-guessmoji-bulid`, pull request #4 | `b931cc2` | ❌ Failed: typecheck and acceptance tests | [47005747591](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/47005747591) |
-| Dec 2, 2026 | `ezana-week12-failure`, pull request #3 (Ezana) | `68d61ed` | ✅ Passed | [46960925919](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/46960925919) |
-| Dec 2, 2026 | `ezana-week12-failure`, pull request #3 (Ezana) | `cea437a` | ❌ Failed; passed on the next commit (`68d61ed`) | [46960550657](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/46960550657) |
+| Dec 2, 2026 | `ezana-week12-failure`, pull request #3 "Demonstrate CI catching incorrect scoring" (Ezana) | `68d61ed` | ✅ Passed | [46960925919](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/46960925919) |
+| Dec 2, 2026 | `ezana-week12-failure`, pull request #3 "Demonstrate CI catching incorrect scoring" (Ezana) | `cea437a` | ❌ Failed; passed on the next commit (`68d61ed`) | [46960550657](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/46960550657) |
 | Dec 2, 2026 | `ezana-week12-ci`, pull request #2 (Ezana) | `ab15cdf` | ✅ Passed | [46946378947](https://github.com/ObidiegwuS/SEIS_606_Project_2/actions/runs/46946378947) |
 
 **A failure CI caught (Dec 3):** in run 47005747591, the first CI run on the Claude build failed at "Run npm run typecheck" and "Run acceptance tests". The puzzle files in `src/data/puzzles/` had never been committed, because a `.gitignore` rule was hiding them. The app worked locally but not on a clean checkout. Commit `b8e4a4a` ("Fix CI: commit the puzzle files that .gitignore was hiding") fixed it, and run 47006712288 passed.
@@ -93,6 +95,5 @@ The live site is <https://guessmoji-4zrj.onrender.com>.
 
 ## 6. Open items
 
-- Reveal and review (`27cc3bb`, `6616ad8`) have passed locally but not yet in CI. CI runs on the pull request that merges `uchenna-guessmoji-bulid` into `main`.
 - AT-18 to AT-20 have no browser-level (Playwright) tests yet. Unit and server tests cover them.
 - Fix the flaky "04 password shorter than 7 characters" test.
